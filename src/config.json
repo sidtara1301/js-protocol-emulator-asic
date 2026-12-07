@@ -9,9 +9,10 @@
 
   "FP_SIZING": "absolute",
 
-  "PDN_MULTILAYER": true,
-  "PDN_HORIZONTAL_LAYER": "TopMetal1",
+  "RT_MAX_LAYER": "Metal4",
+  "PDN_MULTILAYER": false,
   "PDN_VERTICAL_LAYER": "Metal4",
+  "PDN_HORIZONTAL_LAYER": "Metal3",
 
   "RUN_MAGIC_DRC": false,
   "ERROR_ON_MAGIC_DRC": false,
