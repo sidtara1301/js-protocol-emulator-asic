@@ -1,0 +1,33 @@
+; Listing for firmware/i2c_master.asm
+; Assembled 29 instruction(s) | Labels: {'i2c_loop': 5, 'bit_loop': 12}
+; ADDR | HEX  | OP  SS DLY OPERAND  | DISASSEMBLY              | SOURCE
+; -----+------+---------------------+--------------------------+-------------------------
+  0000 | E080 | 111 00 000 10000000 | MOV CLKDIV, 0            | MOV CLKDIV, I2C_DIV         ; Configure I2C bit-rate prescaler
+  0001 | E0F2 | 111 00 000 11110010 | ODPIN 2                  | ODPIN SDA_PIN               ; Hardware-lock GPIO[2] (SDA) as Open-Drain
+  0002 | E0F3 | 111 00 000 11110011 | ODPIN 3                  | ODPIN SCL_PIN               ; Hardware-lock GPIO[3] (SCL) as Open-Drain
+  0003 | 00CC | 000 00 000 11001100 | SET 0xC, 0xC             | SET BUS_MASK, 0b1100        ; Preload SDA=1 (Z), SCL=1 (Z)
+  0004 | E14C | 111 00 001 01001100 | MOV PINDIR, 0b001100 [1] | MOV PINDIR, 0b001100 [1]    ; Enable open-drain control on GPIO[3:2]
+  0005 | A000 | 101 00 000 00000000 | PULL                     | PULL                        ; Blocking pull of 8-bit payload into OSR
+  0006 | E007 | 111 00 000 00000111 | MOV X, 7                 | MOV X, 7                    ; Set bit loop counter X = 7 (8 bits: 7..0)
+  0007 | 01CC | 000 00 001 11001100 | SET 0xC, 0xC [1]         | SET BUS_MASK, 0b1100 [1]    ; Ensure bus idle (SDA=Z, SCL=Z)
+  0008 | E04C | 111 00 000 01001100 | MOV PINDIR, 0b001100     | MOV PINDIR, 0b001100        ; Restore OE enable on SDA & SCL
+  0009 | 2083 | 001 00 000 10000011 | WAIT 1, 3                | WAIT 1, SCL_PIN             ; Confirm SCL is HIGH before START
+  0010 | 0140 | 000 00 001 01000000 | SET 0x4, 0x0 [1]         | SET SDA_MASK, 0b0000 [1]    ; Pull SDA LOW while SCL is HIGH (START)
+  0011 | 0180 | 000 00 001 10000000 | SET 0x8, 0x0 [1]         | SET SCL_MASK, 0b0000 [1]    ; Pull SCL LOW to begin bit 7 setup
+  0012 | 41C2 | 010 00 001 11000010 | OUT OD MSB, 2 [1]        | OUT OD MSB, SDA_PIN [1]     ; Drive SDA LOW (bit=0) or Release Z (bit=1)
+  0013 | 0088 | 000 00 000 10001000 | SET 0x8, 0x8             | SET SCL_MASK, 0b1000        ; Release SCL HIGH (external pull-up)
+  0014 | 2183 | 001 00 001 10000011 | WAIT 1, 3 [1]            | WAIT 1, SCL_PIN [1]         ; Support slave clock stretching; hold SCL HIGH
+  0015 | 0080 | 000 00 000 10000000 | SET 0x8, 0x0             | SET SCL_MASK, 0b0000        ; Pull SCL LOW (end of bit clock)
+  0016 | 80CC | 100 00 000 11001100 | JMP X--, 12              | JMP X--, bit_loop           ; Loop for all 8 bits (X = 7..0)
+  0017 | 0144 | 000 00 001 01000100 | SET 0x4, 0x4 [1]         | SET SDA_MASK, 0b0100 [1]    ; Release SDA HIGH (High-Z) so slave can ACK
+  0018 | 0088 | 000 00 000 10001000 | SET 0x8, 0x8             | SET SCL_MASK, 0b1000        ; Release SCL HIGH for ACK phase
+  0019 | 2083 | 001 00 000 10000011 | WAIT 1, 3                | WAIT 1, SCL_PIN             ; Wait for slave clock stretching if any
+  0020 | 6182 | 011 00 001 10000010 | IN MSB, 2 [1]            | IN  MSB, SDA_PIN [1]        ; Sample SDA into ISR[0]: 0x00=ACK, 0x01=NACK
+  0021 | 0180 | 000 00 001 10000000 | SET 0x8, 0x0 [1]         | SET SCL_MASK, 0b0000 [1]    ; Pull SCL LOW after ACK sample
+  0022 | 0040 | 000 00 000 01000000 | SET 0x4, 0x0             | SET SDA_MASK, 0b0000        ; Preload SDA LOW while SCL is LOW
+  0023 | E14C | 111 00 001 01001100 | MOV PINDIR, 0b001100 [1] | MOV PINDIR, 0b001100 [1]    ; Re-enable SDA OE so SDA is actively pulled LOW
+  0024 | 0088 | 000 00 000 10001000 | SET 0x8, 0x8             | SET SCL_MASK, 0b1000        ; Release SCL HIGH
+  0025 | 2183 | 001 00 001 10000011 | WAIT 1, 3 [1]            | WAIT 1, SCL_PIN [1]         ; Support clock stretching; hold STOP setup
+  0026 | 0144 | 000 00 001 01000100 | SET 0x4, 0x4 [1]         | SET SDA_MASK, 0b0100 [1]    ; Release SDA HIGH while SCL is HIGH (STOP)
+  0027 | C000 | 110 00 000 00000000 | PUSH                     | PUSH                        ; Push ISR to RX FIFO (hardware clears ISR to 0)
+  0028 | 8005 | 100 00 000 00000101 | JMP 5                    | JMP i2c_loop                ; Ready for next I2C transaction

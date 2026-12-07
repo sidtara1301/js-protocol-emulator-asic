@@ -1,0 +1,16 @@
+; Listing for firmware/spi_master.asm
+; Assembled 12 instruction(s) | Labels: {'spi_loop': 3, 'bit_loop': 6}
+; ADDR | HEX  | OP  SS DLY OPERAND  | DISASSEMBLY              | SOURCE
+; -----+------+---------------------+--------------------------+-------------------------
+  0000 | F080 | 111 10 000 10000000 | MOV CLKDIV, 0 side 0     | MOV CLKDIV, SPI_DIV side 0  ; Configure SPI bit clock; force SCLK LOW
+  0001 | 1031 | 000 10 000 00110001 | SET 0x3, 0x1 side 0      | SET CS_MOSI_MASK, 0b0001 side 0 ; Preload CS_N = 1, MOSI = 0
+  0002 | F043 | 111 10 000 01000011 | MOV PINDIR, 0b000011 side 0 | MOV PINDIR, 0b000011 side 0 ; GPIO[0]=CS_N Out, GPIO[1]=MOSI Out, GPIO[2]=In
+  0003 | B000 | 101 10 000 00000000 | PULL side 0              | PULL side 0                 ; Blocking pull of TX byte into OSR (SCLK = 0)
+  0004 | F007 | 111 10 000 00000111 | MOV X, 7 side 0          | MOV X, 7 side 0             ; Set bit loop counter X = 7 (8 bits: 7..0)
+  0005 | 1110 | 000 10 001 00010000 | SET 0x1, 0x0 side 0 [1]  | SET CS_MASK, 0b0000 side 0 [1] ; Assert CS_N LOW; hold 2 Ticks (CS setup)
+  0006 | 5141 | 010 10 001 01000001 | OUT MSB, 1 side 0 [1]    | OUT MSB, MOSI_PIN side 0 [1]
+  0007 | 7882 | 011 11 000 10000010 | IN MSB, 2 side 1         | IN  MSB, MISO_PIN side 1
+  0008 | 80C6 | 100 00 000 11000110 | JMP X--, 6               | JMP X--, bit_loop
+  0009 | D100 | 110 10 001 00000000 | PUSH side 0 [1]          | PUSH side 0 [1]             ; SCLK LOW, push MISO byte to RX FIFO, CS hold
+  0010 | 1111 | 000 10 001 00010001 | SET 0x1, 0x1 side 0 [1]  | SET CS_MASK, 0b0001 side 0 [1] ; Deassert CS_N HIGH; inter-frame quiet time
+  0011 | 9003 | 100 10 000 00000011 | JMP 3 side 0             | JMP spi_loop side 0         ; Ready for next SPI transaction

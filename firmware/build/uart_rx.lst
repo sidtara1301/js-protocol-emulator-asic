@@ -1,0 +1,14 @@
+; Listing for firmware/uart_rx.asm
+; Assembled 10 instruction(s) | Labels: {'rx_loop': 3, 'rx_bit_loop': 5}
+; ADDR | HEX  | OP  SS DLY OPERAND  | DISASSEMBLY              | SOURCE
+; -----+------+---------------------+--------------------------+-------------------------
+  0000 | E080 | 111 00 000 10000000 | MOV CLKDIV, 0            | MOV CLKDIV, BAUD_DIV        ; Match transmitter protocol-tick rate
+  0001 | E040 | 111 00 000 01000000 | MOV PINDIR, 0b000000     | MOV PINDIR, 0b000000        ; Keep all GPIO pins safely High-Z Input
+  0002 | 2081 | 001 00 000 10000001 | WAIT 1, 1                | WAIT 1, RX_PIN              ; Ensure line is idle HIGH before arming
+  0003 | 2301 | 001 00 011 00000001 | WAIT 0, 1 [3]            | WAIT 0, RX_PIN [3]          ; Wait for Start Bit (0), delay 3 -> T0 + 4
+  0004 | E707 | 111 00 111 00000111 | MOV X, 7 [7]             | MOV X, 7 [7]                ; Load X = 7, delay 7 -> T0 + 12 (Bit 0 center)
+  0005 | 6301 | 011 00 011 00000001 | IN LSB, 1 [3]            | IN LSB, RX_PIN [3]          ; Sample RX_PIN into ISR (1 + 3 = 4 Ticks)
+  0006 | 83C5 | 100 00 011 11000101 | JMP X--, 5 [3]           | JMP X--, rx_bit_loop [3]    ; Loop 8 times (1 + 3 = 4 Ticks -> 8 Ticks/bit)
+  0007 | 2081 | 001 00 000 10000001 | WAIT 1, 1                | WAIT 1, RX_PIN              ; Verify Stop Bit is HIGH (T0 + 76)
+  0008 | C000 | 110 00 000 00000000 | PUSH                     | PUSH                        ; Push assembled 8-bit ISR into Host RX FIFO
+  0009 | 8003 | 100 00 000 00000011 | JMP 3                    | JMP rx_loop                 ; Re-arm before T0 + 80 for back-to-back frames
