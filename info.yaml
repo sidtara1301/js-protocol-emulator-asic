@@ -43,10 +43,10 @@ pinout:
   uo[7]: "proto_tx_debug[3]"
 
   # Bidirectional pins
-  uio[0]: "GPIO[0] (Protocol Pin 0 - UART TX / SPI MOSI)"
-  uio[1]: "GPIO[1] (Protocol Pin 1 - UART RX / SPI MISO)"
-  uio[2]: "GPIO[2] (Protocol Pin 2 - I2C SDA Open-Drain)"
-  uio[3]: "GPIO[3] (Protocol Pin 3 - I2C SCL / SPI CS_N)"
+  uio[0]: "GPIO[0] (UART TX / Protocol Pin 0)"
+  uio[1]: "GPIO[1] (UART RX / SPI MOSI)"
+  uio[2]: "GPIO[2] (SPI MISO / I2C SDA Open-Drain)"
+  uio[3]: "GPIO[3] (I2C SCL Open-Drain / SPI CS_N)"
   uio[4]: "GPIO[4] (Protocol Pin 4)"
   uio[5]: "GPIO[5] (Protocol Pin 5)"
   uio[6]: "GPIO[6] (Protocol Pin 6)"

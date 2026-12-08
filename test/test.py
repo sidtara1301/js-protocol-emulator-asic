@@ -247,3 +247,137 @@ async def test_spi_master_firmware(dut):
     assert mosi_captured == mosi_expected, f"SPI MOSI mismatch: {mosi_captured} vs {mosi_expected}"
     assert got_miso == miso_to_drive, f"SPI MISO mismatch: {got_miso} vs {miso_to_drive}"
     dut._log.info("Cocotb SPI Mode 0 Master full-duplex verification PASSED!")
+
+
+@cocotb.test()
+async def test_i2c_master_firmware(dut):
+    """Loads i2c_master.hex via SPI and verifies Open-Drain TX, SCL clock stretching, and ACK/NACK."""
+    from pathlib import Path
+    from cocotb.triggers import RisingEdge, ClockCycles, Timer
+
+    host = await reset_dut(dut)
+    i2c_hex = Path(__file__).resolve().parent.parent / "firmware" / "build" / "i2c_master.hex"
+    await host.load_hex(i2c_hex)
+
+    tx_payload = bytes([0xA6, 0x53])
+    ack_plan = [True, False]  # Byte 0 -> ACK (0x00), Byte 1 -> NACK (0x01)
+    captured_bytes = []
+    start_count = 0
+    stop_count = 0
+    stretch_events = 0
+
+    async def i2c_slave_bfm() -> None:
+        nonlocal start_count, stop_count, stretch_events
+        SDA_BIT = 2
+        SCL_BIT = 3
+        prev_sda = 1
+        prev_scl = 1
+        in_frame = False
+        bit_idx = 0
+        shift_reg = 0
+        tx_idx = 0
+        slave_sda_low = False
+        slave_scl_low = False
+        stretch_remaining = 0
+        stretched_this_frame = False
+        prev_master_scl_low = False
+
+        dut.uio_in.value = (1 << SCL_BIT) | (1 << SDA_BIT)
+
+        while True:
+            await RisingEdge(dut.clk)
+            await Timer(1, unit="ns")
+
+            oe = int(dut.uio_oe.value)
+            out = int(dut.uio_out.value)
+
+            sda_oe = (oe >> SDA_BIT) & 1
+            sda_out = (out >> SDA_BIT) & 1
+            scl_oe = (oe >> SCL_BIT) & 1
+            scl_out = (out >> SCL_BIT) & 1
+
+            # Hardware open-drain safety: master must never actively drive SDA or SCL HIGH
+            assert not (sda_oe == 1 and sda_out == 1), "Open-drain violation: master drove SDA HIGH"
+            assert not (scl_oe == 1 and scl_out == 1), "Open-drain violation: master drove SCL HIGH"
+
+            master_sda_low = (sda_oe == 1 and sda_out == 0)
+            master_scl_low = (scl_oe == 1 and scl_out == 0)
+
+            # Inject 20-cycle SCL clock stretch on bit 3 of each frame
+            if (
+                in_frame
+                and not stretched_this_frame
+                and bit_idx == 3
+                and prev_master_scl_low
+                and not master_scl_low
+            ):
+                stretch_remaining = 20
+                stretched_this_frame = True
+                stretch_events += 1
+
+            if stretch_remaining > 0:
+                slave_scl_low = True
+                stretch_remaining -= 1
+            else:
+                slave_scl_low = False
+
+            prev_master_scl_low = master_scl_low
+
+            sda_bus = 0 if (master_sda_low or slave_sda_low) else 1
+            scl_bus = 0 if (master_scl_low or slave_scl_low) else 1
+            dut.uio_in.value = (scl_bus << SCL_BIT) | (sda_bus << SDA_BIT)
+
+            if prev_scl == 1 and scl_bus == 1 and prev_sda == 1 and sda_bus == 0:
+                in_frame = True
+                start_count += 1
+                bit_idx = 0
+                shift_reg = 0
+                stretched_this_frame = False
+                slave_sda_low = False
+            elif prev_scl == 1 and scl_bus == 1 and prev_sda == 0 and sda_bus == 1:
+                if in_frame:
+                    in_frame = False
+                    stop_count += 1
+                    tx_idx += 1
+                    slave_sda_low = False
+            elif in_frame:
+                if prev_scl == 0 and scl_bus == 1:
+                    if bit_idx < 8:
+                        shift_reg = ((shift_reg << 1) | sda_bus) & 0xFF
+                        bit_idx += 1
+                        if bit_idx == 8:
+                            captured_bytes.append(shift_reg)
+                elif prev_scl == 1 and scl_bus == 0:
+                    if bit_idx == 8:
+                        slave_sda_low = ack_plan[tx_idx] if tx_idx < len(ack_plan) else False
+                        bit_idx = 9
+                    elif bit_idx == 9:
+                        slave_sda_low = False
+                        bit_idx = 10
+
+            prev_sda = sda_bus
+            prev_scl = scl_bus
+
+    bfm_task = cocotb.start_soon(i2c_slave_bfm())
+    try:
+        await host.write_tx(tx_payload)
+        await host.start()
+
+        for _ in range(5000):
+            if stop_count >= len(tx_payload):
+                break
+            await ClockCycles(dut.clk, 10)
+
+        # Allow the final PUSH instruction after STOP to write into RX FIFO
+        await ClockCycles(dut.clk, 40)
+    finally:
+        bfm_task.cancel()
+
+    assert start_count == len(tx_payload), f"Expected {len(tx_payload)} STARTs, saw {start_count}"
+    assert stop_count == len(tx_payload), f"Expected {len(tx_payload)} STOPs, saw {stop_count}"
+    assert stretch_events >= len(tx_payload), f"Expected clock stretch on every frame, saw {stretch_events}"
+    assert bytes(captured_bytes) == tx_payload, f"I2C byte mismatch: got {captured_bytes!r}, expected {list(tx_payload)!r}"
+
+    ack_bytes = await host.read_rx(len(tx_payload))
+    assert ack_bytes == bytes([0x00, 0x01]), f"Expected ACK/NACK [0x00, 0x01], got {list(ack_bytes)!r}"
+    dut._log.info("Cocotb I2C Master verified Open-Drain TX, 20-clk stretching, and ACK/NACK!")
