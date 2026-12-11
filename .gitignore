@@ -16,3 +16,6 @@ __pycache__/
 *.pyc
 *.vvp
 test/sim_build/
+
+*.vvp
+*.vcd
