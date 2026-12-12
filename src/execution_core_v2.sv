@@ -12,6 +12,7 @@
 //            - Open-Drain CAN/I2C bitwise arbitration collision detection
 //            - 16.8 Fractional Clock Divider with edge-triggered DPLL phase sync
 // =============================================================================
+`ifndef SYNTHESIS
 package isa_v2_pkg;
 
     // 3-bit Core Opcodes (Bits [15:13])
@@ -72,6 +73,7 @@ package isa_v2_pkg;
     } shift_mode_v2_e;
 
 endpackage : isa_v2_pkg
+`endif
 
 
 // =============================================================================
@@ -82,9 +84,9 @@ endpackage : isa_v2_pkg
 //          simultaneous push+pop when full.
 // =============================================================================
 module sync_fifo_v2 #(
-    parameter int unsigned DATA_WIDTH = 8,
-    parameter int unsigned DEPTH      = 8,
-    parameter int unsigned PTR_WIDTH  = 3
+    parameter integer DATA_WIDTH = 8,
+    parameter integer DEPTH      = 8,
+    parameter integer PTR_WIDTH  = 3
 ) (
     input  logic                  clk,
     input  logic                  rst_n,
@@ -221,21 +223,52 @@ module execution_core_v2 (
     output logic [7:0]  gpio_oe,            // Open-drain protected output enables
     output logic        side_set_pin        // Concurrent Side-Set clock/control output
 );
-    import isa_v2_pkg::*;
+    localparam logic [2:0] OP_SET          = 3'b000;
+    localparam logic [2:0] OP_WAIT         = 3'b001;
+    localparam logic [2:0] OP_OUT          = 3'b010;
+    localparam logic [2:0] OP_IN           = 3'b011;
+    localparam logic [2:0] OP_JMP          = 3'b100;
+    localparam logic [2:0] OP_PULL         = 3'b101;
+    localparam logic [2:0] OP_PUSH         = 3'b110;
+    localparam logic [2:0] OP_MOV          = 3'b111;
+
+    localparam logic [1:0] JMP_ALWAYS      = 2'b00;
+    localparam logic [1:0] JMP_COND_LOW    = 2'b01;
+    localparam logic [1:0] JMP_COND_HIGH   = 2'b10;
+    localparam logic [1:0] JMP_X_NZ_DEC    = 2'b11;
+
+    localparam logic [1:0] JSRC_GPIO_PIN   = 2'b00;
+    localparam logic [1:0] JSRC_COLLISION  = 2'b01;
+    localparam logic [1:0] JSRC_RX_EOF     = 2'b10;
+
+    localparam logic [1:0] MOV_DEST_X      = 2'b00;
+    localparam logic [1:0] MOV_DEST_PINDIR = 2'b01;
+    localparam logic [1:0] MOV_DEST_CLKDIV = 2'b10;
+    localparam logic [1:0] MOV_DEST_SYS    = 2'b11;
+
+    localparam logic [2:0] SYS_IRQ_SET     = 3'b000;
+    localparam logic [2:0] SYS_IRQ_CLR     = 3'b001;
+    localparam logic [2:0] SYS_JMP_CFG     = 3'b010;
+    localparam logic [2:0] SYS_COPROC_CFG  = 3'b011;
+    localparam logic [2:0] SYS_JMP_PIN     = 3'b100;
+    localparam logic [2:0] SYS_PINDIR_HI   = 3'b101;
+    localparam logic [2:0] SYS_OD_LOCK     = 3'b110;
+    localparam logic [2:0] SYS_HALT        = 3'b111;
+
+    localparam logic [1:0] SHIFT_1BIT      = 2'b00;
+    localparam logic [1:0] SHIFT_2BIT      = 2'b01;
+    localparam logic [1:0] SHIFT_4BIT      = 2'b10;
+    localparam logic [1:0] SHIFT_COPROC    = 2'b11;
 
     // -------------------------------------------------------------------------
     // 1. 64 x 16-Bit Local L0 Register-File IMEM (Zero-Latency Read)
     // -------------------------------------------------------------------------
-    logic [15:0] l0_imem_q [0:63];
-    integer m;
+    logic [15:0] l0_imem_q [0:31];
+    wire _unused_imem_waddr_msb = imem_waddr[5];
 
-    always_ff @(posedge clk or negedge rst_n) begin
-        if (!rst_n) begin
-            for (m = 0; m < 64; m = m + 1) begin
-                l0_imem_q[m] <= 16'h0000;
-            end
-        end else if (imem_wen) begin
-            l0_imem_q[imem_waddr] <= imem_wdata;
+    always_ff @(posedge clk) begin
+        if (imem_wen) begin
+            l0_imem_q[imem_waddr[4:0]] <= imem_wdata;
         end
     end
 
@@ -295,7 +328,7 @@ module execution_core_v2 (
     // -------------------------------------------------------------------------
     // 4. Combinational Instruction Decode (Zero-Latency from L0 IMEM)
     // -------------------------------------------------------------------------
-    wire [15:0] cur_inst     = l0_imem_q[pc_q];
+    wire [15:0] cur_inst     = l0_imem_q[pc_q[4:0]];
     wire [2:0]  inst_opcode  = cur_inst[15:13];
     wire        inst_ss_en   = cur_inst[12];
     wire        inst_ss_val  = cur_inst[11];
@@ -806,7 +839,6 @@ module protocol_sm_v2 (
     output logic [7:0]  gpio_oe,
     output logic        side_set_pin
 );
-    import isa_v2_pkg::*;
 
     // 2-FF Input Synchronizer for Asynchronous Protocol Pins
     logic [7:0] sync_0_q;

@@ -11,6 +11,7 @@
 //            - Deterministic Protocol Fault Injector (Bitstream + Wire Glitch)
 //            - Zero-Bubble RLE Arbitrary Pattern Generator / Bus Replay Engine
 // =============================================================================
+`ifndef SYNTHESIS
 package dma_v2_pkg;
 
     // 3-bit Fault Injector Modes
@@ -25,6 +26,7 @@ package dma_v2_pkg;
     } fault_mode_e;
 
 endpackage : dma_v2_pkg
+`endif
 
 
 // =============================================================================
@@ -138,7 +140,12 @@ module protocol_fault_injector (
     output logic        trig_out,          // High during active fault/glitch cycle(s)
     output logic        fault_triggered    // Sticky 1 once programmed fault has fired
 );
-    import dma_v2_pkg::*;
+    localparam logic [2:0] FAULT_BIT_FLIP   = 3'd1;
+    localparam logic [2:0] FAULT_BIT_FORCE0 = 3'd2;
+    localparam logic [2:0] FAULT_BIT_FORCE1 = 3'd3;
+    localparam logic [2:0] FAULT_GLITCH_INV = 3'd4;
+    localparam logic [2:0] FAULT_GLITCH_0   = 3'd5;
+    localparam logic [2:0] FAULT_GLITCH_1   = 3'd6;
 
     logic [15:0] bit_cnt_q;
     logic [15:0] cyc_cnt_q;
@@ -498,7 +505,6 @@ module dmem_dma_engine (
     output logic        fault_trig_out,
     output logic        fault_triggered
 );
-    import dma_v2_pkg::*;
 
     // =========================================================================
     // 1. Submodule Wires & Read-Owner Pipeline Tracking
