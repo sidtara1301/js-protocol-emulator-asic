@@ -1,30 +1,33 @@
 {
   "//": "Tiny Tapeout IHP SG13CMOS5L Dual-SRAM v2 SoC config (IMEM + DMEM) with ExtendPowerStripes",
-
-  "PL_TARGET_DENSITY_PCT": 65,
+  "PL_TARGET_DENSITY_PCT": 50,
   "CLOCK_PERIOD": 25,
   "PL_RESIZER_HOLD_SLACK_MARGIN": 0.05,
   "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.05,
   "RUN_LINTER": 1,
   "LINTER_INCLUDE_PDK_MODELS": 1,
   "CLOCK_PORT": "clk",
-
   "meta": {
     "flow": "Classic",
     "substituting_steps": {
       "+OpenROAD.GeneratePDN": "Project.ExtendPowerStripes"
     }
   },
-
   "MACROS": {
     "RM_IHPSG13_1P_1024x32_c2_bm_bist": {
       "instances": {
         "u_soc.u_imem_sram.u_ihp_imem_sram": {
-          "location": [3.36, 3.78],
+          "location": [
+            3.36,
+            3.78
+          ],
           "orientation": "FS"
         },
         "u_soc.u_dmem_dma.u_dmem.u_ihp_data_sram": {
-          "location": [677.76, 3.78],
+          "location": [
+            1217.28,
+            3.78
+          ],
           "orientation": "FS"
         }
       },
@@ -50,42 +53,37 @@
       }
     }
   },
-
   "PDN_MACRO_CONNECTIONS": [
     "u_soc.u_imem_sram.u_ihp_imem_sram VPWR VGND VDD! VSS!",
     "u_soc.u_imem_sram.u_ihp_imem_sram VPWR VGND VDDARRAY! VSS!",
     "u_soc.u_dmem_dma.u_dmem.u_ihp_data_sram VPWR VGND VDD! VSS!",
     "u_soc.u_dmem_dma.u_dmem.u_ihp_data_sram VPWR VGND VDDARRAY! VSS!"
   ],
-
   "PDN_CFG": "dir::pdn_cfg.tcl",
-  "EXTEND_STRIPES_SRAM_ARRAY_EVERY_OTHER": true,
+  "EXTEND_STRIPES_SRAM_ARRAY_EVERY_OTHER": false,
   "ERROR_ON_PDN_VIOLATIONS": 0,
   "RUN_MAGIC_DRC": 0,
   "ERROR_ON_ILLEGAL_OVERLAPS": 0,
   "RUN_IRDROP_REPORT": false,
-
   "RUN_KLAYOUT_XOR": 0,
   "RUN_KLAYOUT_DRC": 0,
   "DESIGN_REPAIR_BUFFER_OUTPUT_PORTS": 0,
-
   "TOP_MARGIN_MULT": 1,
   "BOTTOM_MARGIN_MULT": 1,
   "LEFT_MARGIN_MULT": 6,
   "RIGHT_MARGIN_MULT": 6,
-
   "FP_SIZING": "absolute",
-  "GRT_ALLOW_CONGESTION": 1,
+  "GRT_ALLOW_CONGESTION": 0,
   "FP_IO_HLENGTH": 2,
   "FP_IO_VLENGTH": 2,
-
   "FP_PDN_VPITCH": 44.96,
   "FP_PDN_VWIDTH": 2.1,
   "FP_PDN_VSPACING": 3.52,
   "FP_PDN_VOFFSET": 6.15,
-
   "RUN_CTS": 1,
   "FP_PDN_MULTILAYER": 0,
   "MAGIC_DEF_LABELS": 0,
-  "MAGIC_WRITE_LEF_PINONLY": 1
+  "MAGIC_WRITE_LEF_PINONLY": 1,
+  "GRT_ADJUSTMENT": 0.3,
+  "GRT_MACRO_EXTENSION": 2
 }
