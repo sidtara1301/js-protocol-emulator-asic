@@ -6,6 +6,7 @@
 // Purpose: Host SPI Mode 0 Command Opcodes and Register Map for the v2
 //          Quad-Core + Dual-SRAM Protocol Emulator SoC.
 // =============================================================================
+`ifndef SYNTHESIS
 package soc_v2_pkg;
 
     // Host SPI Command Opcodes (first byte after CS_N asserts low)
@@ -74,6 +75,7 @@ package soc_v2_pkg;
     localparam logic [7:0] REG_RX_CRC_3         = 8'h37;
 
 endpackage : soc_v2_pkg
+`endif
 
 
 // =============================================================================
@@ -214,7 +216,16 @@ module host_spi_bridge_v2 (
     input  logic        dmem_rvalid,
     input  logic [7:0]  dmem_rdata_byte
 );
-    import soc_v2_pkg::*;
+    localparam logic [7:0] CMD_WRITE_IMEM = 8'h01;
+    localparam logic [7:0] CMD_WRITE_TX   = 8'h02;
+    localparam logic [7:0] CMD_READ_RX    = 8'h03;
+    localparam logic [7:0] CMD_CTRL       = 8'h04;
+    localparam logic [7:0] CMD_STATUS     = 8'h05;
+    localparam logic [7:0] CMD_WRITE_REG  = 8'h06;
+    localparam logic [7:0] CMD_READ_REG   = 8'h07;
+    localparam logic [7:0] CMD_WRITE_DMEM = 8'h08;
+    localparam logic [7:0] CMD_READ_DMEM  = 8'h09;
+    localparam logic [7:0] CMD_LOAD_L0    = 8'h0A;
 
     // 2/3-FF Synchronizers for Asynchronous Host Pins
     logic [1:0] load_mode_sync_q;
@@ -637,10 +648,54 @@ module protocol_emulator_v2_top (
     output logic [7:0] protocol_tx_pins,
     output logic [7:0] protocol_oe_pins
 );
-    import soc_v2_pkg::*;
-    import isa_v2_pkg::*;
-    import framing_pkg::*;
-    import dma_v2_pkg::*;
+    localparam logic [1:0] LINE_BYPASS          = 2'd0;
+    localparam logic [1:0] LINE_MANCHESTER      = 2'd1;
+    localparam logic [1:0] CRC_MODE_ETH32       = 2'd0;
+    localparam logic [2:0] FAULT_OFF            = 3'd0;
+
+    localparam logic [7:0] REG_SM_RUN           = 8'h00;
+    localparam logic [7:0] REG_SM_RESET         = 8'h01;
+    localparam logic [7:0] REG_SM_SEL           = 8'h02;
+    localparam logic [7:0] REG_SM_HALTED        = 8'h03;
+    localparam logic [7:0] REG_IRQ_SET          = 8'h04;
+    localparam logic [7:0] REG_IRQ_CLR          = 8'h05;
+    localparam logic [7:0] REG_IMEM_LOAD        = 8'h06;
+    localparam logic [7:0] REG_FIFO_STAT        = 8'h07;
+    localparam logic [7:0] REG_COPROC_CFG       = 8'h08;
+    localparam logic [7:0] REG_COPROC_CFG2      = 8'h09;
+    localparam logic [7:0] REG_COPROC_STAT      = 8'h0A;
+    localparam logic [7:0] REG_CARRIER_CFG      = 8'h0B;
+    localparam logic [7:0] REG_TX_DMA_BASE_LO   = 8'h10;
+    localparam logic [7:0] REG_TX_DMA_BASE_HI   = 8'h11;
+    localparam logic [7:0] REG_TX_DMA_LEN_LO    = 8'h12;
+    localparam logic [7:0] REG_TX_DMA_LEN_HI    = 8'h13;
+    localparam logic [7:0] REG_TX_DMA_CTRL      = 8'h14;
+    localparam logic [7:0] REG_RX_DMA_CTRL      = 8'h15;
+    localparam logic [7:0] REG_RX_CONSUME_LO    = 8'h16;
+    localparam logic [7:0] REG_RX_CONSUME_HI    = 8'h17;
+    localparam logic [7:0] REG_RX_DESC_START_LO = 8'h18;
+    localparam logic [7:0] REG_RX_DESC_START_HI = 8'h19;
+    localparam logic [7:0] REG_RX_DESC_LEN_LO   = 8'h1A;
+    localparam logic [7:0] REG_RX_DESC_LEN_HI   = 8'h1B;
+    localparam logic [7:0] REG_RX_RING_CNT_LO   = 8'h1C;
+    localparam logic [7:0] REG_RX_RING_CNT_HI   = 8'h1D;
+    localparam logic [7:0] REG_RLE_START_LO     = 8'h20;
+    localparam logic [7:0] REG_RLE_START_HI     = 8'h21;
+    localparam logic [7:0] REG_RLE_COUNT_LO     = 8'h22;
+    localparam logic [7:0] REG_RLE_COUNT_HI     = 8'h23;
+    localparam logic [7:0] REG_RLE_CTRL         = 8'h24;
+    localparam logic [7:0] REG_FAULT_CFG        = 8'h28;
+    localparam logic [7:0] REG_FAULT_OFF_LO     = 8'h29;
+    localparam logic [7:0] REG_FAULT_OFF_HI     = 8'h2A;
+    localparam logic [7:0] REG_FAULT_LEN        = 8'h2B;
+    localparam logic [7:0] REG_CLKDIV_INT_LO    = 8'h30;
+    localparam logic [7:0] REG_CLKDIV_INT_HI    = 8'h31;
+    localparam logic [7:0] REG_CLKDIV_FRAC      = 8'h32;
+    localparam logic [7:0] REG_CLKDIV_APPLY     = 8'h33;
+    localparam logic [7:0] REG_RX_CRC_0         = 8'h34;
+    localparam logic [7:0] REG_RX_CRC_1         = 8'h35;
+    localparam logic [7:0] REG_RX_CRC_2         = 8'h36;
+    localparam logic [7:0] REG_RX_CRC_3         = 8'h37;
 
     // =========================================================================
     // 1. Control & Configuration Registers
