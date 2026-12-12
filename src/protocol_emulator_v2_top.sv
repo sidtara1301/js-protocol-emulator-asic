@@ -718,8 +718,8 @@ module protocol_emulator_v2_top (
     logic        loader_rd_valid_q;
     logic [1:0]  loader_sm_q;
     logic [4:0]  loader_slot_q;
-    logic [5:0]  loader_rd_idx_q;
-    logic [5:0]  loader_wr_idx_q;
+    logic [4:0]  loader_rd_idx_q;
+    logic [4:0]  loader_wr_idx_q;
 
     // Co-Processor Configuration Registers
     logic [1:0]  cfg_line_mode_q;
@@ -804,7 +804,7 @@ module protocol_emulator_v2_top (
     // Main 4 KB IMEM SRAM Bus (Muxed between Host SPI writes & Hardware Fast-Boot Loader reads)
     wire         imem_sram_ren   = loader_busy_q;
     wire         imem_sram_wen   = !loader_busy_q && spi_imem_wen;
-    wire  [10:0] imem_sram_addr  = loader_busy_q ? {loader_slot_q, loader_rd_idx_q} : spi_imem_waddr;
+    wire  [10:0] imem_sram_addr  = loader_busy_q ? {loader_slot_q, 1'b0, loader_rd_idx_q} : spi_imem_waddr;
     logic [15:0] imem_sram_rdata;
 
     imem_sram_wrapper u_imem_sram (
@@ -1021,7 +1021,7 @@ module protocol_emulator_v2_top (
             wire        sm_en_eff     = ena && sm_run_q[g] && !sm_halted[g] && !loader_busy_q;
             wire        sm_l0_wen_eff = (loader_rd_valid_q && (loader_sm_q == g[1:0])) ||
                                         (spi_l0_wen        && (spi_l0_wsm  == g[1:0]));
-            wire [5:0]  sm_l0_wad_eff = loader_rd_valid_q ? loader_wr_idx_q : spi_l0_waddr;
+            wire [5:0]  sm_l0_wad_eff = loader_rd_valid_q ? {1'b0, loader_wr_idx_q} : spi_l0_waddr;
             wire [15:0] sm_l0_wdt_eff = loader_rd_valid_q ? imem_sram_rdata : spi_l0_wdata;
 
             wire sm_cp_tx_rdy = (g == 0) ? coproc_tx_ready     : 1'b1;
@@ -1280,8 +1280,8 @@ module protocol_emulator_v2_top (
             loader_rd_valid_q      <= 1'b0;
             loader_sm_q            <= 2'd0;
             loader_slot_q          <= 5'd0;
-            loader_rd_idx_q        <= 6'd0;
-            loader_wr_idx_q        <= 6'd0;
+            loader_rd_idx_q        <= 5'd0;
+            loader_wr_idx_q        <= 5'd0;
             cfg_line_mode_q        <= LINE_BYPASS;
             cfg_crc_mode_q         <= CRC_MODE_ETH32;
             cfg_tp_idl_en_q        <= 1'b1;
@@ -1344,10 +1344,10 @@ module protocol_emulator_v2_top (
             loader_rd_valid_q <= loader_busy_q;
             loader_wr_idx_q   <= loader_rd_idx_q;
             if (loader_busy_q) begin
-                if (loader_rd_idx_q == 6'd63) begin
+                if (loader_rd_idx_q == 5'd31) begin
                     loader_busy_q <= 1'b0;
                 end else begin
-                    loader_rd_idx_q <= loader_rd_idx_q + 6'd1;
+                    loader_rd_idx_q <= loader_rd_idx_q + 5'd1;
                 end
             end
 
@@ -1384,7 +1384,7 @@ module protocol_emulator_v2_top (
                             loader_busy_q   <= 1'b1;
                             loader_sm_q     <= spi_reg_wdata[6:5];
                             loader_slot_q   <= spi_reg_wdata[4:0];
-                            loader_rd_idx_q <= 6'd0;
+                            loader_rd_idx_q <= 5'd0;
                             sm_run_q[spi_reg_wdata[6:5]] <= 1'b0;
                         end
                     end

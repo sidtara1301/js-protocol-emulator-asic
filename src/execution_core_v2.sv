@@ -263,16 +263,12 @@ module execution_core_v2 (
     // -------------------------------------------------------------------------
     // 1. 64 x 16-Bit Local L0 Register-File IMEM (Zero-Latency Read)
     // -------------------------------------------------------------------------
-    logic [15:0] l0_imem_q [0:63];
-    integer m;
+    logic [15:0] l0_imem_q [0:31];
+    wire _unused_imem_waddr_msb = imem_waddr[5];
 
-    always_ff @(posedge clk or negedge rst_n) begin
-        if (!rst_n) begin
-            for (m = 0; m < 64; m = m + 1) begin
-                l0_imem_q[m] <= 16'h0000;
-            end
-        end else if (imem_wen) begin
-            l0_imem_q[imem_waddr] <= imem_wdata;
+    always_ff @(posedge clk) begin
+        if (imem_wen) begin
+            l0_imem_q[imem_waddr[4:0]] <= imem_wdata;
         end
     end
 
@@ -332,7 +328,7 @@ module execution_core_v2 (
     // -------------------------------------------------------------------------
     // 4. Combinational Instruction Decode (Zero-Latency from L0 IMEM)
     // -------------------------------------------------------------------------
-    wire [15:0] cur_inst     = l0_imem_q[pc_q];
+    wire [15:0] cur_inst     = l0_imem_q[pc_q[4:0]];
     wire [2:0]  inst_opcode  = cur_inst[15:13];
     wire        inst_ss_en   = cur_inst[12];
     wire        inst_ss_val  = cur_inst[11];
