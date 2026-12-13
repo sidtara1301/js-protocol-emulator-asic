@@ -566,7 +566,9 @@ endmodule : nrzi_bitstuff_codec
 //          Bit-Stuffer Codec behind a clean control/data interface ready for
 //          integration into the v2 Quad-Core Execution Cluster in Step 2.
 // =============================================================================
-module framing_coprocessor (
+module framing_coprocessor #(
+    parameter [0:0] REG_BYPASS_TX = 1'b0
+) (
     input  logic        clk,
     input  logic        rst_n,
 
@@ -703,6 +705,27 @@ module framing_coprocessor (
     // -------------------------------------------------------------------------
     // TX Output Mux
     // -------------------------------------------------------------------------
+    // Optional registered LINE_BYPASS TX path (breaks SM0.pc_q -> pad path at 60 MHz
+    // while keeping standalone tb_framing_coprocessor combinational when REG_BYPASS_TX==0)
+    wire tx_bypass_out;
+    generate
+        if (REG_BYPASS_TX) begin : gen_reg_bypass
+            logic tx_bypass_q;
+            always_ff @(posedge clk or negedge rst_n) begin
+                if (!rst_n) begin
+                    tx_bypass_q <= 1'b0;
+                end else if (tx_frame_init) begin
+                    tx_bypass_q <= 1'b0;
+                end else if (tx_bit_valid) begin
+                    tx_bypass_q <= tx_coder_bit;
+                end
+            end
+            assign tx_bypass_out = tx_bypass_q;
+        end else begin : gen_comb_bypass
+            assign tx_bypass_out = tx_coder_bit;
+        end
+    endgenerate
+
     assign tx_ready = is_manch   ? tx_manch_ready :
                       is_stuffer ? ~tx_stuff_stall :
                                    1'b1;
@@ -727,7 +750,7 @@ module framing_coprocessor (
                 tx_out_n = 1'b0;
             end
             default: begin
-                tx_out_p = tx_coder_bit;
+                tx_out_p = tx_bypass_out;
                 tx_out_n = 1'b0;
             end
         endcase

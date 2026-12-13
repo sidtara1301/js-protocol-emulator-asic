@@ -915,7 +915,7 @@ module protocol_emulator_v2_top (
     logic        replay_active, replay_done;
     logic [7:0]  replay_oe, replay_out;
 
-    logic        fault_bit_out, fault_wire_p_out, fault_wire_n_out, fault_triggered, fault_armed;
+    logic        fault_bit_out, fault_wire_p_out, fault_wire_n_out, fault_triggered, fault_armed, fault_trig_raw, fault_trig_q;
 
     // Step 1 Framing Co-Processor Wires
     logic        coproc_tx_ready, coproc_tx_busy;
@@ -1055,7 +1055,7 @@ module protocol_emulator_v2_top (
     wire fault_frame_init  = sm_coproc_tx_init[0] || tx_dma_start_q;
     wire fault_bit_step    = sm_coproc_tx_valid[0] && coproc_tx_ready;
 
-    framing_coprocessor u_coproc (
+    framing_coprocessor #(.REG_BYPASS_TX(1'b1)) u_coproc (
         .clk                 (clk),
         .rst_n               (rst_n),
         .cfg_line_mode       (cfg_line_mode_q),
@@ -1232,7 +1232,7 @@ module protocol_emulator_v2_top (
         .fault_pat1         (cfg_fault_pat1_q),
         .fault_mask0        (cfg_fault_mask0_q),
         .fault_mask1        (cfg_fault_mask1_q),
-        .fault_trig_out     (fault_trig_out),
+        .fault_trig_out     (fault_trig_raw),
         .fault_triggered    (fault_triggered),
         .fault_armed        (fault_armed)
     );
@@ -1656,6 +1656,13 @@ module protocol_emulator_v2_top (
             end
         end
     end
+
+    // Register hardware scope trigger output (glitch-free uo_out[2] & 60 MHz I/O closure)
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) fault_trig_q <= 1'b0;
+        else        fault_trig_q <= fault_trig_raw;
+    end
+    assign fault_trig_out    = fault_trig_q;
 
     // Dedicated Side-Set & Status Outputs
     assign sm0_side_set      = sm_ss[0];
