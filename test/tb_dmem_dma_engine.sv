@@ -111,7 +111,7 @@ module tb_dmem_dma_engine;
     logic        tb_fault_init, tb_fault_bit_step, tb_fault_bit_in;
     logic        tb_fault_wire_act, tb_fault_wp, tb_fault_wn;
     wire         fault_bit_out, fault_wire_p_out, fault_wire_n_out;
-    wire         fault_trig_out, fault_triggered;
+    wire         fault_trig_out, fault_triggered, fault_armed;
 
     // -------------------------------------------------------------------------
     // Direct Loopback 8-Byte FIFO for Test 2
@@ -403,8 +403,16 @@ module tb_dmem_dma_engine;
         .fault_wire_n_in    (dut_fault_wn),
         .fault_wire_p_out   (fault_wire_p_out),
         .fault_wire_n_out   (fault_wire_n_out),
+        .fault_pat_en       (1'b0),
+        .fault_pat_2byte    (1'b0),
+        .fault_pat_msb      (1'b0),
+        .fault_pat0         (8'h00),
+        .fault_pat1         (8'h00),
+        .fault_mask0        (8'hFF),
+        .fault_mask1        (8'hFF),
         .fault_trig_out     (fault_trig_out),
-        .fault_triggered    (fault_triggered)
+        .fault_triggered    (fault_triggered),
+        .fault_armed        (fault_armed)
     );
 
     // -------------------------------------------------------------------------

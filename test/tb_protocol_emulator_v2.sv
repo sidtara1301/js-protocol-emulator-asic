@@ -64,11 +64,11 @@ module tb_protocol_emulator_v2;
     import framing_pkg::*;
     import dma_v2_pkg::*;
 
-    // 40 MHz System Clock (25 ns period -> 4 clks = 100 ns = 10 Mbps Ethernet)
+    // 60 MHz System Clock (16.666 ns period -> 6 clks = 100 ns = 10 Mbps Ethernet)
     logic clk   = 1'b0;
     logic rst_n = 1'b0;
     logic ena   = 1'b0;
-    always #12.5 clk = ~clk;
+    always #8.333 clk = ~clk;
 
     // Tiny Tapeout Physical Pin Signals
     logic       host_load_mode;
@@ -224,6 +224,9 @@ module tb_protocol_emulator_v2;
         logic        trig_seen;
         logic [7:0]  exp_oe  [0:5];
         logic [7:0]  exp_out [0:5];
+        logic [7:0]  ts_st, t0, t1, t2;
+        logic [23:0] ts_sof, ts_eof, ts_dur;
+        logic [7:0]  lb_rx;
         integer      i, cyc;
 
         $dumpfile("soc_v2_waves.vcd");
@@ -435,7 +438,8 @@ module tb_protocol_emulator_v2;
 
         // Configure Co-Processor: Manchester, CRC-32, TP_IDL=1, SFD=1, TX Pins=1, Diff=1, Loopback=1
         spi_write_reg(REG_COPROC_CFG,  8'b1_1_1_1_00_01);
-        spi_write_reg(REG_COPROC_CFG2, 8'b010_1_0010); // rx_pin=2, loopback=1, half_clks=2
+        spi_write_reg(REG_TS_CTRL,     8'h01);         // Reset 24-bit hardware timestamp counter
+        spi_write_reg(REG_COPROC_CFG2, 8'b010_1_0011); // rx_pin=2, loopback=1, half_clks=3 (60 MHz = 10 Mbps)
         spi_write_reg(REG_FAULT_CFG,   8'h00);         // Fault injector OFF
         spi_write_reg(REG_SM_SEL,      8'b00_0_1_00_00); // TX DMA -> SM0, RX DMA <- SM2
         spi_write_reg(REG_SM_RESET,    8'hFF);
@@ -487,7 +491,24 @@ module tb_protocol_emulator_v2;
                 $fatal(1);
             end
         end
-        $display("[PASS] Test 4: Full-Chip 64B 10BASE-T Ethernet over SPI (CRC_OK=1, 60B payload verified!)");
+        // Burst-read 24-bit SOF & EOF hardware frame timestamps (0x39..0x3F)
+        spi_cs_low();
+        spi_xfer(CMD_READ_REG, d);
+        spi_xfer(REG_TS_CTRL, d);
+        spi_xfer(8'h00, ts_st);
+        spi_xfer(8'h00, t0); spi_xfer(8'h00, t1); spi_xfer(8'h00, t2);
+        ts_sof = {t2, t1, t0};
+        spi_xfer(8'h00, t0); spi_xfer(8'h00, t1); spi_xfer(8'h00, t2);
+        ts_eof = {t2, t1, t0};
+        spi_cs_high();
+        ts_dur = ts_eof - ts_sof;
+        // 64B (512 bits) * 6 clks/bit = 3072 clks + 9 clks EOF timeout = ~3081 clks
+        if (ts_st[1:0] !== 2'b11 || ts_dur < 24'd3070 || ts_dur > 24'd3110) begin
+            $display("[FAIL] Test 4: Hardware 24-bit RX Timestamps invalid! st=0x%02x sof=%0d eof=%0d dur=%0d",
+                     ts_st, ts_sof, ts_eof, ts_dur);
+            $fatal(1);
+        end
+        $display("[PASS] Test 4: 60 MHz 64B 10BASE-T Ethernet + 24-bit RX Timestamps (dur=%0d clks, CRC_OK=1)", ts_dur);
         pass_count = pass_count + 1;
 
         // ---------------------------------------------------------------------
@@ -496,9 +517,10 @@ module tb_protocol_emulator_v2;
         //         Verify uo_out[2] (fault_trig_out) fires, CRC_OK == 0, and
         //         RX Data SRAM captures exact flipped byte (eth_payload[10] ^ 1)!
         // ---------------------------------------------------------------------
-        spi_write_reg(REG_FAULT_OFF_LO, 8'h40); // 576 = 0x0240
-        spi_write_reg(REG_FAULT_OFF_HI, 8'h02);
-        spi_write_reg(REG_FAULT_LEN,    8'd4);
+        spi_write_reg(REG_FAULT_PAT_CFG, 8'h00); // Legacy offset mode
+        spi_write_reg(REG_FAULT_OFF_LO,  8'h60); // 144 * 6 = 864 = 0x0360 @ 60 MHz
+        spi_write_reg(REG_FAULT_OFF_HI,  8'h03);
+        spi_write_reg(REG_FAULT_LEN,     8'd6);
         // fault_en=1, mode=FAULT_GLITCH_INV(4), pin_mask=2'b11 -> {2'b00, 2'b11, 3'd4, 1'b1} = 8'b00_11_100_1 = 8'h39
         spi_write_reg(REG_FAULT_CFG,    8'h39);
 
@@ -514,7 +536,7 @@ module tb_protocol_emulator_v2;
             end
             begin
                 // Watch physical Tiny Tapeout pin uo_out[2] (fault_trig_out)
-                repeat (2800) begin
+                repeat (4200) begin
                     @(posedge clk);
                     if (fault_trig) trig_seen = 1'b1;
                 end
@@ -605,6 +627,127 @@ module tb_protocol_emulator_v2;
         join
 
         $display("[PASS] Test 6: Full-Chip RLE Bus Replay on Physical Tiny Tapeout uio_out/uio_oe verified");
+        pass_count = pass_count + 1;
+
+        // ---------------------------------------------------------------------
+        // TEST 7: Internal Silicon Self-Test Loopback (REG_LOOPBACK_CFG)
+        //         Zero external wires (pin_loopback_en=0, uio_in_drv=8'h00):
+        //         Enable gpio_lb=1 + od_pullup=1 + pair_swap=1 (0<->1).
+        //         SM0 shifts 0xC6 MSB-first on Open-Drain Pin 0 -> internally
+        //         pulled up & swapped to Pin 1 -> sampled by SM0 OP_IN!
+        // ---------------------------------------------------------------------
+        pin_loopback_en = 1'b0;
+        uio_in_drv      = 8'h00;
+
+        spi_cs_low();
+        spi_xfer(CMD_LOAD_L0, d);
+        spi_xfer({2'd0, 6'd0}, d);
+        spi_send16(asm(OP_MOV,  1'b0, 1'b0, 3'd0, {MOV_DEST_SYS, SYS_OD_LOCK, 3'd0})); // Lock Pin 0 Open-Drain
+        spi_send16(asm(OP_PULL, 1'b0, 1'b0, 3'd0, 8'h00));
+        spi_send16(asm(OP_MOV,  1'b0, 1'b0, 3'd0, {MOV_DEST_X, 6'd7}));
+        spi_send16(asm(OP_OUT,  1'b0, 1'b0, 3'd2, 8'b11_00_0_000)); // Open-Drain MSB-first Pin 0, delay=2
+        spi_send16(asm(OP_IN,   1'b0, 1'b0, 3'd0, 8'b10_00_0_001)); // MSB-first sample Pin 1 (swapped from Pin 0!)
+        spi_send16(asm(OP_JMP,  1'b0, 1'b0, 3'd0, {JMP_X_NZ_DEC, 6'd3}));
+        spi_send16(asm(OP_PUSH, 1'b0, 1'b0, 3'd0, 8'h00));
+        spi_send16(asm(OP_MOV,  1'b0, 1'b0, 3'd0, {MOV_DEST_SYS, SYS_HALT, 3'd0}));
+        spi_cs_high();
+
+        spi_write_reg(REG_SM_RESET,     8'hFF);
+        spi_write_reg(REG_SM_SEL,       8'h00);         // Active SPI = SM0, no DMA/gateway
+        spi_write_reg(REG_LOOPBACK_CFG, 8'b0000_1101);  // pair_swap=1, od_pullup=1, coproc_lb=0, gpio_lb=1
+
+        spi_cs_low();
+        spi_xfer(CMD_WRITE_TX, d);
+        spi_xfer(8'hC6, d);
+        spi_cs_high();
+
+        spi_write_reg(REG_SM_RUN, 8'h01);
+        repeat (80) @(posedge clk);
+
+        spi_cs_low();
+        spi_xfer(CMD_READ_RX, d);
+        spi_xfer(8'hFF, lb_rx);
+        spi_cs_high();
+
+        spi_write_reg(REG_LOOPBACK_CFG, 8'h00);
+        if (lb_rx !== 8'hC6) begin
+            $display("[FAIL] Test 7: Internal Silicon GPIO/OD/Pair-Swap Loopback failed! exp=0xC6 got=0x%02x", lb_rx);
+            $fatal(1);
+        end
+        $display("[PASS] Test 7: Internal Silicon GPIO Loopback (Pair-Swap 0<->1 + Open-Drain Pull-Up) verified");
+        pass_count = pass_count + 1;
+
+        // ---------------------------------------------------------------------
+        // TEST 8: 2-Byte Pattern-Match Hardware Fault Trigger on Live Ethernet!
+        //         Arm ONLY when TX bytes 8 & 9 (0x48, 0x49) match LSB-first,
+        //         wait 6 clks (finish Byte 9 Bit 7), then invert 6 clks of
+        //         Payload Byte 10 Bit 0 -> uo_out[2] fires & CRC_OK == 0!
+        // ---------------------------------------------------------------------
+        spi_fast_load_l0(2'd0, 5'd2); // Reload Ethernet TX into SM0
+        spi_fast_load_l0(2'd2, 5'd3); // Reload Ethernet RX into SM2
+
+        spi_write_reg(REG_COPROC_CFG,    8'b1_1_1_1_00_01); // Manchester, CRC-32, TP_IDL, SFD, TX+Diff
+        spi_write_reg(REG_COPROC_CFG2,   8'b010_0_0011);    // half_clks=3 (loopback via REG_LOOPBACK_CFG!)
+        spi_write_reg(REG_LOOPBACK_CFG,  8'b0000_0010);     // coproc_lb=1 via new REG_LOOPBACK_CFG
+        spi_write_reg(REG_SM_SEL,        8'b00_0_1_00_00);  // TX DMA -> SM0, RX DMA <- SM2
+
+        spi_write_reg(REG_FAULT_PAT0,    8'h48);            // Payload Byte 8
+        spi_write_reg(REG_FAULT_PAT1,    8'h49);            // Payload Byte 9
+        spi_write_reg(REG_FAULT_MASK0,   8'hFF);
+        spi_write_reg(REG_FAULT_MASK1,   8'hFF);
+        spi_write_reg(REG_FAULT_PAT_CFG, 8'b0000_0011);     // pat_en=1, pat_2byte=1, LSB-first
+        spi_write_reg(REG_FAULT_OFF_LO,  8'd6);             // Skip remaining 6 clks of Byte 9 Bit 7
+        spi_write_reg(REG_FAULT_OFF_HI,  8'd0);
+        spi_write_reg(REG_FAULT_LEN,     8'd6);             // Invert all 6 clks of Byte 10 Bit 0
+        spi_write_reg(REG_FAULT_CFG,     8'h39);            // en=1, FAULT_GLITCH_INV, pin_mask=2'b11
+
+        spi_write_reg(REG_SM_RESET,    8'hFF);
+        spi_write_reg(REG_RX_DMA_CTRL, 8'b0000_0010);       // Clear RX ring
+        spi_write_reg(REG_RX_DMA_CTRL, 8'b0000_0001);       // Enable RX DMA
+        spi_write_reg(REG_TX_DMA_CTRL, 8'b0000_0001);       // Start TX DMA (arms/resets fault matcher!)
+
+        spi_read_reg(REG_FAULT_CFG, r0);
+        if (r0[6] !== 1'b0) begin
+            $display("[FAIL] Test 8: Fault injector should NOT be armed before pattern match! cfg=0x%02x", r0);
+            $fatal(1);
+        end
+
+        trig_seen = 1'b0;
+        fork
+            spi_write_reg(REG_SM_RUN, 8'b0000_0101);
+            begin
+                repeat (4200) begin
+                    @(posedge clk);
+                    if (fault_trig) trig_seen = 1'b1;
+                end
+            end
+        join
+
+        st = 8'h00;
+        while (!st[7]) begin
+            repeat (100) @(posedge clk);
+            spi_read_status(st);
+        end
+
+        spi_read_reg(REG_FAULT_CFG, r0);
+        spi_read_reg(REG_RX_DESC_START_HI, r1);
+        desc_crc_ok = r1[6];
+
+        spi_cs_low();
+        spi_xfer(CMD_READ_DMEM, d);
+        spi_send16(16'h080A); // Payload Byte 10
+        spi_xfer(8'h00, d);
+        spi_xfer(8'h00, r1);
+        spi_cs_high();
+
+        if (!trig_seen || r0[7:6] !== 2'b11 || desc_crc_ok !== 1'b0 || r1 !== (eth_payload[10] ^ 8'h01)) begin
+            $display("[FAIL] Test 8: Pattern-Match Fault Trigger failed! trig=%b cfg=0x%02x crc_ok=%b b10=0x%02x",
+                     trig_seen, r0, desc_crc_ok, r1);
+            $fatal(1);
+        end
+        spi_write_reg(REG_FAULT_CFG,    8'h00);
+        spi_write_reg(REG_LOOPBACK_CFG, 8'h00);
+        $display("[PASS] Test 8: 2-Byte Pattern-Match Fault Trigger (0x48,0x49 -> Byte 10 flipped, CRC_OK=0!)");
         pass_count = pass_count + 1;
 
         $display("=================================================================");

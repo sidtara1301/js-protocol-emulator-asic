@@ -1,4 +1,3 @@
-`timescale 1ns / 1ps
 `default_nettype none
 
 // =============================================================================
@@ -7,6 +6,8 @@
 //          Quad-Core + Dual-SRAM Protocol Emulator SoC.
 // =============================================================================
 `ifndef SYNTHESIS
+/* verilator lint_off UNUSEDPARAM */
+/* verilator lint_off UNUSED */
 package soc_v2_pkg;
 
     // Host SPI Command Opcodes (first byte after CS_N asserts low)
@@ -38,6 +39,7 @@ package soc_v2_pkg;
     localparam logic [7:0] REG_COPROC_CFG2      = 8'h09;
     localparam logic [7:0] REG_COPROC_STAT      = 8'h0A;
     localparam logic [7:0] REG_CARRIER_CFG      = 8'h0B;
+    localparam logic [7:0] REG_LOOPBACK_CFG     = 8'h0C;
 
     localparam logic [7:0] REG_TX_DMA_BASE_LO   = 8'h10;
     localparam logic [7:0] REG_TX_DMA_BASE_HI   = 8'h11;
@@ -64,6 +66,10 @@ package soc_v2_pkg;
     localparam logic [7:0] REG_FAULT_OFF_LO     = 8'h29;
     localparam logic [7:0] REG_FAULT_OFF_HI     = 8'h2A;
     localparam logic [7:0] REG_FAULT_LEN        = 8'h2B;
+    localparam logic [7:0] REG_FAULT_PAT_CFG    = 8'h2C;
+    localparam logic [7:0] REG_FAULT_PAT0       = 8'h2D;
+    localparam logic [7:0] REG_FAULT_PAT1       = 8'h2E;
+    localparam logic [7:0] REG_FAULT_MASK0      = 8'h2F;
 
     localparam logic [7:0] REG_CLKDIV_INT_LO    = 8'h30;
     localparam logic [7:0] REG_CLKDIV_INT_HI    = 8'h31;
@@ -73,8 +79,18 @@ package soc_v2_pkg;
     localparam logic [7:0] REG_RX_CRC_1         = 8'h35;
     localparam logic [7:0] REG_RX_CRC_2         = 8'h36;
     localparam logic [7:0] REG_RX_CRC_3         = 8'h37;
+    localparam logic [7:0] REG_FAULT_MASK1      = 8'h38;
+    localparam logic [7:0] REG_TS_CTRL          = 8'h39;
+    localparam logic [7:0] REG_TS_SOF_0         = 8'h3A;
+    localparam logic [7:0] REG_TS_SOF_1         = 8'h3B;
+    localparam logic [7:0] REG_TS_SOF_2         = 8'h3C;
+    localparam logic [7:0] REG_TS_EOF_0         = 8'h3D;
+    localparam logic [7:0] REG_TS_EOF_1         = 8'h3E;
+    localparam logic [7:0] REG_TS_EOF_2         = 8'h3F;
 
 endpackage : soc_v2_pkg
+/* verilator lint_on UNUSED */
+/* verilator lint_on UNUSEDPARAM */
 `endif
 
 
@@ -665,6 +681,7 @@ module protocol_emulator_v2_top (
     localparam logic [7:0] REG_COPROC_CFG2      = 8'h09;
     localparam logic [7:0] REG_COPROC_STAT      = 8'h0A;
     localparam logic [7:0] REG_CARRIER_CFG      = 8'h0B;
+    localparam logic [7:0] REG_LOOPBACK_CFG     = 8'h0C;
     localparam logic [7:0] REG_TX_DMA_BASE_LO   = 8'h10;
     localparam logic [7:0] REG_TX_DMA_BASE_HI   = 8'h11;
     localparam logic [7:0] REG_TX_DMA_LEN_LO    = 8'h12;
@@ -688,6 +705,10 @@ module protocol_emulator_v2_top (
     localparam logic [7:0] REG_FAULT_OFF_LO     = 8'h29;
     localparam logic [7:0] REG_FAULT_OFF_HI     = 8'h2A;
     localparam logic [7:0] REG_FAULT_LEN        = 8'h2B;
+    localparam logic [7:0] REG_FAULT_PAT_CFG    = 8'h2C;
+    localparam logic [7:0] REG_FAULT_PAT0       = 8'h2D;
+    localparam logic [7:0] REG_FAULT_PAT1       = 8'h2E;
+    localparam logic [7:0] REG_FAULT_MASK0      = 8'h2F;
     localparam logic [7:0] REG_CLKDIV_INT_LO    = 8'h30;
     localparam logic [7:0] REG_CLKDIV_INT_HI    = 8'h31;
     localparam logic [7:0] REG_CLKDIV_FRAC      = 8'h32;
@@ -696,6 +717,14 @@ module protocol_emulator_v2_top (
     localparam logic [7:0] REG_RX_CRC_1         = 8'h35;
     localparam logic [7:0] REG_RX_CRC_2         = 8'h36;
     localparam logic [7:0] REG_RX_CRC_3         = 8'h37;
+    localparam logic [7:0] REG_FAULT_MASK1      = 8'h38;
+    localparam logic [7:0] REG_TS_CTRL          = 8'h39;
+    localparam logic [7:0] REG_TS_SOF_0         = 8'h3A;
+    localparam logic [7:0] REG_TS_SOF_1         = 8'h3B;
+    localparam logic [7:0] REG_TS_SOF_2         = 8'h3C;
+    localparam logic [7:0] REG_TS_EOF_0         = 8'h3D;
+    localparam logic [7:0] REG_TS_EOF_1         = 8'h3E;
+    localparam logic [7:0] REG_TS_EOF_2         = 8'h3F;
 
     // =========================================================================
     // 1. Control & Configuration Registers
@@ -753,12 +782,34 @@ module protocol_emulator_v2_top (
     logic        rle_start_q;
     logic        rle_stop_q;
 
-    // Deterministic Fault Injector Configuration Registers
+    // Silicon Self-Test Loopback Registers (REG_LOOPBACK_CFG)
+    logic        cfg_gpio_loopback_q;
+    logic        cfg_lb_coproc_q;
+    logic        cfg_lb_od_pullup_q;
+    logic        cfg_lb_pair_swap_q;
+
+    // Deterministic Fault Injector & Pattern-Match Configuration Registers
     logic        cfg_fault_en_q;
     logic [2:0]  cfg_fault_mode_q;
     logic [1:0]  cfg_fault_pin_mask_q;
     logic [15:0] cfg_fault_offset_q;
     logic [7:0]  cfg_fault_len_q;
+    logic        cfg_fault_pat_en_q;
+    logic        cfg_fault_pat_2byte_q;
+    logic        cfg_fault_pat_msb_q;
+    logic [7:0]  cfg_fault_pat0_q;
+    logic [7:0]  cfg_fault_pat1_q;
+    logic [7:0]  cfg_fault_mask0_q;
+    logic [7:0]  cfg_fault_mask1_q;
+
+    // Cycle-Accurate 24-Bit RX Frame Timestamp Registers
+    logic [23:0] ts_cnt_q;
+    logic [23:0] ts_sof_q;
+    logic [23:0] ts_eof_q;
+    logic        ts_sof_valid_q;
+    logic        ts_eof_valid_q;
+    logic        ts_clear_q;
+    logic        coproc_rx_act_prev_q;
 
     // Fractional Clock Divider Staging & Per-SM DPLL Config
     logic [15:0] cfg_div_int_stage_q;
@@ -864,7 +915,7 @@ module protocol_emulator_v2_top (
     logic        replay_active, replay_done;
     logic [7:0]  replay_oe, replay_out;
 
-    logic        fault_bit_out, fault_wire_p_out, fault_wire_n_out, fault_triggered;
+    logic        fault_bit_out, fault_wire_p_out, fault_wire_n_out, fault_triggered, fault_armed;
 
     // Step 1 Framing Co-Processor Wires
     logic        coproc_tx_ready, coproc_tx_busy;
@@ -943,19 +994,23 @@ module protocol_emulator_v2_top (
 
     wire coproc_rx_init_comb = sm_coproc_rx_init[0] || sm_coproc_rx_init[2] || rx_dma_clear_q;
 
+    wire sfd_hit = coproc_rx_valid && !sfd_locked_q && ({coproc_rx_bit, sfd_shift_q[7:1]} == 8'hD5);
+
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            sfd_locked_q  <= 1'b0;
-            sfd_shift_q   <= 8'h00;
-            sm2_ss_prev_q <= 1'b0;
+            sfd_locked_q         <= 1'b0;
+            sfd_shift_q          <= 8'h00;
+            sm2_ss_prev_q        <= 1'b0;
+            coproc_rx_act_prev_q <= 1'b0;
         end else begin
-            sm2_ss_prev_q <= sm_ss[2];
+            sm2_ss_prev_q        <= sm_ss[2];
+            coproc_rx_act_prev_q <= coproc_rx_active;
             if (coproc_rx_init_comb || sm_reset_pulse_q[2] || coproc_rx_eof) begin
                 sfd_locked_q <= 1'b0;
                 sfd_shift_q  <= 8'h00;
             end else if (coproc_rx_valid && !sfd_locked_q) begin
                 sfd_shift_q <= {coproc_rx_bit, sfd_shift_q[7:1]};
-                if ({coproc_rx_bit, sfd_shift_q[7:1]} == 8'hD5) begin
+                if (sfd_hit) begin
                     sfd_locked_q <= 1'b1;
                 end
             end
@@ -967,12 +1022,31 @@ module protocol_emulator_v2_top (
                                                 :  sm_coproc_rx_crc_en[2];
     wire coproc_rx_sample  = (cfg_line_mode_q != LINE_MANCHESTER) && (sm_ss[2] && !sm2_ss_prev_q);
 
-    // Carrier & RX pin selection (supports zero-wire internal loopback self-test!)
-    wire coproc_rx_pin_in  = cfg_coproc_loopback_q ? fault_wire_p_out
-                                                   : protocol_rx_pins[cfg_rx_pin_sel_q];
-    wire coproc_rx_carrier = cfg_coproc_loopback_q ? (fault_wire_p_out ^ fault_wire_n_out)
-                           : cfg_ext_carrier_en_q  ? ext_rx_carrier
-                                                   : 1'b1;
+    // Hardware SOF/EOF Timestamp Trigger Pulses
+    wire ts_sof_pulse = cfg_sfd_match_en_q ? sfd_hit : (coproc_rx_active && !coproc_rx_act_prev_q);
+    wire ts_eof_pulse = coproc_rx_eof;
+
+    // Carrier & RX pin selection (supports zero-wire internal silicon loopback self-test!)
+    wire coproc_lb_eff     = cfg_coproc_loopback_q || cfg_lb_coproc_q;
+    wire coproc_rx_pin_in  = coproc_lb_eff ? fault_wire_p_out
+                                           : protocol_rx_pins[cfg_rx_pin_sel_q];
+    wire coproc_rx_carrier = coproc_lb_eff
+                           ? ((cfg_line_mode_q == LINE_MANCHESTER) ? (fault_wire_p_out ^ fault_wire_n_out) : 1'b1)
+                           : (cfg_ext_carrier_en_q ? ext_rx_carrier : 1'b1);
+
+    // Internal Silicon GPIO Loopback (with optional open-drain pull-up & pair-swap 0<->1, 2<->3...)
+    // Feeds directly into each SM's 2-FF input synchronizer (zero combinational loops!)
+    wire [7:0] lb_raw_bus  = (protocol_oe_pins & protocol_tx_pins) |
+                             (~protocol_oe_pins & (cfg_lb_od_pullup_q ? 8'hFF : protocol_rx_pins));
+    wire [7:0] lb_swap_bus = {
+        lb_raw_bus[6], lb_raw_bus[7],
+        lb_raw_bus[4], lb_raw_bus[5],
+        lb_raw_bus[2], lb_raw_bus[3],
+        lb_raw_bus[0], lb_raw_bus[1]
+    };
+    wire [7:0] sm_gpio_in_eff = cfg_gpio_loopback_q
+                              ? (cfg_lb_pair_swap_q ? lb_swap_bus : lb_raw_bus)
+                              : protocol_rx_pins;
 
     // Fault Injector TX activity & frame init
     wire fault_wire_act    = (cfg_line_mode_q == LINE_MANCHESTER)
@@ -1074,7 +1148,7 @@ module protocol_emulator_v2_top (
                 .coproc_rx_crc_match (sm_cp_rx_crc),
                 .collision_flag      (sm_coll[g]),
                 .pc_debug            (sm_pc[g]),
-                .gpio_in_raw         (protocol_rx_pins),
+                .gpio_in_raw         (sm_gpio_in_eff),
                 .gpio_out            (sm_gpio_out[g]),
                 .gpio_oe             (sm_gpio_oe[g]),
                 .side_set_pin        (sm_ss[g])
@@ -1151,8 +1225,16 @@ module protocol_emulator_v2_top (
         .fault_wire_n_in    (coproc_tx_n),
         .fault_wire_p_out   (fault_wire_p_out),
         .fault_wire_n_out   (fault_wire_n_out),
+        .fault_pat_en       (cfg_fault_pat_en_q),
+        .fault_pat_2byte    (cfg_fault_pat_2byte_q),
+        .fault_pat_msb      (cfg_fault_pat_msb_q),
+        .fault_pat0         (cfg_fault_pat0_q),
+        .fault_pat1         (cfg_fault_pat1_q),
+        .fault_mask0        (cfg_fault_mask0_q),
+        .fault_mask1        (cfg_fault_mask1_q),
         .fault_trig_out     (fault_trig_out),
-        .fault_triggered    (fault_triggered)
+        .fault_triggered    (fault_triggered),
+        .fault_armed        (fault_armed)
     );
 
     // =========================================================================
@@ -1182,6 +1264,7 @@ module protocol_emulator_v2_top (
             REG_COPROC_CFG2:      spi_reg_rdata = {cfg_rx_pin_sel_q, cfg_coproc_loopback_q, cfg_manch_half_clks_q};
             REG_COPROC_STAT:      spi_reg_rdata = {coproc_rx_active, coproc_tx_busy, coproc_rx_crc_match, coproc_rx_stuff_err, sfd_locked_q, 3'b000};
             REG_CARRIER_CFG:      spi_reg_rdata = {6'd0, cfg_tx_dma_irq7_en_q, cfg_ext_carrier_en_q};
+            REG_LOOPBACK_CFG:     spi_reg_rdata = {4'd0, cfg_lb_pair_swap_q, cfg_lb_od_pullup_q, cfg_lb_coproc_q, cfg_gpio_loopback_q};
             REG_TX_DMA_BASE_LO:   spi_reg_rdata = cfg_tx_dma_base_q[7:0];
             REG_TX_DMA_BASE_HI:   spi_reg_rdata = {5'd0, cfg_tx_dma_base_q[10:8]};
             REG_TX_DMA_LEN_LO:    spi_reg_rdata = cfg_tx_dma_len_q[7:0];
@@ -1201,10 +1284,14 @@ module protocol_emulator_v2_top (
             REG_RLE_COUNT_LO:     spi_reg_rdata = cfg_rle_entry_cnt_q[7:0];
             REG_RLE_COUNT_HI:     spi_reg_rdata = {5'd0, cfg_rle_entry_cnt_q[10:8]};
             REG_RLE_CTRL:         spi_reg_rdata = {5'd0, cfg_rle_loop_en_q, replay_done, replay_active};
-            REG_FAULT_CFG:        spi_reg_rdata = {fault_triggered, 1'b0, cfg_fault_pin_mask_q, cfg_fault_mode_q, cfg_fault_en_q};
+            REG_FAULT_CFG:        spi_reg_rdata = {fault_triggered, fault_armed, cfg_fault_pin_mask_q, cfg_fault_mode_q, cfg_fault_en_q};
             REG_FAULT_OFF_LO:     spi_reg_rdata = cfg_fault_offset_q[7:0];
             REG_FAULT_OFF_HI:     spi_reg_rdata = cfg_fault_offset_q[15:8];
             REG_FAULT_LEN:        spi_reg_rdata = cfg_fault_len_q;
+            REG_FAULT_PAT_CFG:    spi_reg_rdata = {5'd0, cfg_fault_pat_msb_q, cfg_fault_pat_2byte_q, cfg_fault_pat_en_q};
+            REG_FAULT_PAT0:       spi_reg_rdata = cfg_fault_pat0_q;
+            REG_FAULT_PAT1:       spi_reg_rdata = cfg_fault_pat1_q;
+            REG_FAULT_MASK0:      spi_reg_rdata = cfg_fault_mask0_q;
             REG_CLKDIV_INT_LO:    spi_reg_rdata = cfg_div_int_stage_q[7:0];
             REG_CLKDIV_INT_HI:    spi_reg_rdata = cfg_div_int_stage_q[15:8];
             REG_CLKDIV_FRAC:      spi_reg_rdata = cfg_div_frac_stage_q;
@@ -1212,6 +1299,14 @@ module protocol_emulator_v2_top (
             REG_RX_CRC_1:         spi_reg_rdata = coproc_rx_crc_val[15:8];
             REG_RX_CRC_2:         spi_reg_rdata = coproc_rx_crc_val[23:16];
             REG_RX_CRC_3:         spi_reg_rdata = coproc_rx_crc_val[31:24];
+            REG_FAULT_MASK1:      spi_reg_rdata = cfg_fault_mask1_q;
+            REG_TS_CTRL:          spi_reg_rdata = {6'd0, ts_eof_valid_q, ts_sof_valid_q};
+            REG_TS_SOF_0:         spi_reg_rdata = ts_sof_q[7:0];
+            REG_TS_SOF_1:         spi_reg_rdata = ts_sof_q[15:8];
+            REG_TS_SOF_2:         spi_reg_rdata = ts_sof_q[23:16];
+            REG_TS_EOF_0:         spi_reg_rdata = ts_eof_q[7:0];
+            REG_TS_EOF_1:         spi_reg_rdata = ts_eof_q[15:8];
+            REG_TS_EOF_2:         spi_reg_rdata = ts_eof_q[23:16];
             default:              spi_reg_rdata = 8'h00;
         endcase
     end
@@ -1288,7 +1383,7 @@ module protocol_emulator_v2_top (
             cfg_sfd_match_en_q     <= 1'b0;
             cfg_coproc_tx_pin_en_q <= 1'b0;
             cfg_coproc_diff_en_q   <= 1'b0;
-            cfg_manch_half_clks_q  <= 4'd2;
+            cfg_manch_half_clks_q  <= 4'd3;
             cfg_coproc_loopback_q  <= 1'b0;
             cfg_rx_pin_sel_q       <= 3'd2;
             cfg_ext_carrier_en_q   <= 1'b0;
@@ -1307,11 +1402,28 @@ module protocol_emulator_v2_top (
             cfg_rle_loop_en_q      <= 1'b0;
             rle_start_q            <= 1'b0;
             rle_stop_q             <= 1'b0;
+            cfg_gpio_loopback_q    <= 1'b0;
+            cfg_lb_coproc_q        <= 1'b0;
+            cfg_lb_od_pullup_q     <= 1'b0;
+            cfg_lb_pair_swap_q     <= 1'b0;
             cfg_fault_en_q         <= 1'b0;
             cfg_fault_mode_q       <= FAULT_OFF;
             cfg_fault_pin_mask_q   <= 2'b00;
             cfg_fault_offset_q     <= 16'd0;
             cfg_fault_len_q        <= 8'd0;
+            cfg_fault_pat_en_q     <= 1'b0;
+            cfg_fault_pat_2byte_q  <= 1'b0;
+            cfg_fault_pat_msb_q    <= 1'b0;
+            cfg_fault_pat0_q       <= 8'h00;
+            cfg_fault_pat1_q       <= 8'h00;
+            cfg_fault_mask0_q      <= 8'hFF;
+            cfg_fault_mask1_q      <= 8'hFF;
+            ts_cnt_q               <= 24'd0;
+            ts_sof_q               <= 24'd0;
+            ts_eof_q               <= 24'd0;
+            ts_sof_valid_q         <= 1'b0;
+            ts_eof_valid_q         <= 1'b0;
+            ts_clear_q             <= 1'b0;
             cfg_div_int_stage_q    <= 16'd1;
             cfg_div_frac_stage_q   <= 8'd0;
             sm_div_we_q            <= 4'b0000;
@@ -1333,6 +1445,32 @@ module protocol_emulator_v2_top (
             rle_start_q        <= 1'b0;
             rle_stop_q         <= 1'b0;
             sm_div_we_q        <= 4'b0000;
+            ts_clear_q         <= 1'b0;
+
+            // Free-running 24-bit hardware cycle timestamp counter & SOF/EOF capture
+            if (ts_clear_q) begin
+                ts_cnt_q       <= 24'd0;
+                ts_sof_q       <= 24'd0;
+                ts_eof_q       <= 24'd0;
+                ts_sof_valid_q <= 1'b0;
+                ts_eof_valid_q <= 1'b0;
+            end else begin
+                if (ena) begin
+                    ts_cnt_q <= ts_cnt_q + 24'd1;
+                end
+                if (rx_dma_clear_q) begin
+                    ts_sof_valid_q <= 1'b0;
+                    ts_eof_valid_q <= 1'b0;
+                end
+                if (ts_sof_pulse) begin
+                    ts_sof_q       <= ts_cnt_q;
+                    ts_sof_valid_q <= 1'b1;
+                end
+                if (ts_eof_pulse) begin
+                    ts_eof_q       <= ts_cnt_q;
+                    ts_eof_valid_q <= 1'b1;
+                end
+            end
 
             // Update Shared 8-Bit Inter-Core IRQ Sync Register
             irq_flags_q <= (irq_flags_q & ~all_irq_clr) | all_irq_set;
@@ -1405,6 +1543,12 @@ module protocol_emulator_v2_top (
                         cfg_ext_carrier_en_q <= spi_reg_wdata[0];
                         cfg_tx_dma_irq7_en_q <= spi_reg_wdata[1];
                     end
+                    REG_LOOPBACK_CFG: begin
+                        cfg_gpio_loopback_q <= spi_reg_wdata[0];
+                        cfg_lb_coproc_q     <= spi_reg_wdata[1];
+                        cfg_lb_od_pullup_q  <= spi_reg_wdata[2];
+                        cfg_lb_pair_swap_q  <= spi_reg_wdata[3];
+                    end
                     REG_TX_DMA_BASE_LO: cfg_tx_dma_base_q[7:0]  <= spi_reg_wdata;
                     REG_TX_DMA_BASE_HI: cfg_tx_dma_base_q[10:8] <= spi_reg_wdata[2:0];
                     REG_TX_DMA_LEN_LO:  cfg_tx_dma_len_q[7:0]   <= spi_reg_wdata;
@@ -1438,6 +1582,16 @@ module protocol_emulator_v2_top (
                     REG_FAULT_OFF_LO: cfg_fault_offset_q[7:0]  <= spi_reg_wdata;
                     REG_FAULT_OFF_HI: cfg_fault_offset_q[15:8] <= spi_reg_wdata;
                     REG_FAULT_LEN:    cfg_fault_len_q          <= spi_reg_wdata;
+                    REG_FAULT_PAT_CFG: begin
+                        cfg_fault_pat_en_q    <= spi_reg_wdata[0];
+                        cfg_fault_pat_2byte_q <= spi_reg_wdata[1];
+                        cfg_fault_pat_msb_q   <= spi_reg_wdata[2];
+                    end
+                    REG_FAULT_PAT0:  cfg_fault_pat0_q  <= spi_reg_wdata;
+                    REG_FAULT_PAT1:  cfg_fault_pat1_q  <= spi_reg_wdata;
+                    REG_FAULT_MASK0: cfg_fault_mask0_q <= spi_reg_wdata;
+                    REG_FAULT_MASK1: cfg_fault_mask1_q <= spi_reg_wdata;
+                    REG_TS_CTRL:     ts_clear_q        <= spi_reg_wdata[0];
                     REG_CLKDIV_INT_LO:  cfg_div_int_stage_q[7:0]  <= spi_reg_wdata;
                     REG_CLKDIV_INT_HI:  cfg_div_int_stage_q[15:8] <= spi_reg_wdata;
                     REG_CLKDIV_FRAC:    cfg_div_frac_stage_q      <= spi_reg_wdata;
@@ -1560,12 +1714,20 @@ module tt_um_protocol_emulator (
     logic [7:0] proto_tx;
     logic [7:0] proto_oe;
 
+    // Register ena into ena_q for internal SoC execution to break combinational
+    // ena -> core -> fault -> pad setup paths at 60 MHz; keep raw ena on 1-gate pad clamp.
+    logic ena_q;
+    always_ff @(posedge clk or negedge rst_n) begin
+        if (!rst_n) ena_q <= 1'b0;
+        else        ena_q <= ena;
+    end
+
     wire active_tile = ena && rst_n;
 
     protocol_emulator_v2_top u_soc (
         .clk               (clk),
         .rst_n             (rst_n),
-        .ena               (ena),
+        .ena               (ena_q),
         .host_load_mode    (ui_in[0]),
         .host_spi_cs_n     (ui_in[1]),
         .host_spi_sck      (ui_in[2]),

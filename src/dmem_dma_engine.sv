@@ -1,4 +1,3 @@
-`timescale 1ns / 1ps
 `default_nettype none
 
 // =============================================================================
@@ -12,6 +11,8 @@
 //            - Zero-Bubble RLE Arbitrary Pattern Generator / Bus Replay Engine
 // =============================================================================
 `ifndef SYNTHESIS
+/* verilator lint_off UNUSEDPARAM */
+/* verilator lint_off UNUSED */
 package dma_v2_pkg;
 
     // 3-bit Fault Injector Modes
@@ -26,6 +27,8 @@ package dma_v2_pkg;
     } fault_mode_e;
 
 endpackage : dma_v2_pkg
+/* verilator lint_on UNUSED */
+/* verilator lint_on UNUSEDPARAM */
 `endif
 
 
@@ -121,8 +124,17 @@ module protocol_fault_injector (
     input  logic [7:0]  cfg_fault_len,     // Number of consecutive bits or clocks to mutate (0 = none)
     input  logic [1:0]  cfg_pin_mask,      // Wire modes: [0]=affect wire_p, [1]=affect wire_n
 
+    // Pattern / Byte-Match Arming Configuration (0 = legacy immediate arm)
+    input  logic        cfg_pat_en,        // 1 = wait for serial pattern match before counting offset
+    input  logic        cfg_pat_2byte,     // 0 = 1-byte match (pat0/mask0), 1 = 2-byte match (pat0->pat1)
+    input  logic        cfg_pat_msb,       // 0 = LSB-first (Eth/USB/UART), 1 = MSB-first (CAN/SPI/I2C)
+    input  logic [7:0]  cfg_pat0,          // First expected byte
+    input  logic [7:0]  cfg_pat1,          // Second expected byte (when cfg_pat_2byte == 1)
+    input  logic [7:0]  cfg_mask0,         // Bit mask for byte 0 (1 = compare, 0 = don't care)
+    input  logic [7:0]  cfg_mask1,         // Bit mask for byte 1 (1 = compare, 0 = don't care)
+
     // Frame Synchronization
-    input  logic        frame_init,        // Reset bit/cycle counters and sticky flag at SOF
+    input  logic        frame_init,        // Reset counters, matcher, and sticky flags at SOF
 
     // Bitstream Injection Path (Pre-LineCoder / Serial Stream)
     input  logic        bit_step,          // 1 when a genuine serial bit beat occurs
@@ -138,7 +150,8 @@ module protocol_fault_injector (
 
     // Hardware Scope Trigger & Sticky Status
     output logic        trig_out,          // High during active fault/glitch cycle(s)
-    output logic        fault_triggered    // Sticky 1 once programmed fault has fired
+    output logic        fault_triggered,   // Sticky 1 once programmed fault has fired
+    output logic        fault_armed        // 1 when armed (immediate or pattern matched)
 );
     localparam logic [2:0] FAULT_BIT_FLIP   = 3'd1;
     localparam logic [2:0] FAULT_BIT_FORCE0 = 3'd2;
@@ -147,11 +160,21 @@ module protocol_fault_injector (
     localparam logic [2:0] FAULT_GLITCH_0   = 3'd5;
     localparam logic [2:0] FAULT_GLITCH_1   = 3'd6;
 
-    logic [15:0] bit_cnt_q;
-    logic [15:0] cyc_cnt_q;
-    logic        triggered_q;
+    // Registered countdown flags remove 16-bit adder/comparator from output timing path!
+    logic [15:0] bit_wait_q;
+    logic        bit_wait_zero_q;
+    logic [7:0]  bit_rem_q;
+    logic        bit_rem_nz_q;
 
-    wire [16:0] win_end = {1'b0, cfg_fault_offset} + {9'd0, cfg_fault_len};
+    logic [15:0] cyc_wait_q;
+    logic        cyc_wait_zero_q;
+    logic [7:0]  cyc_rem_q;
+    logic        cyc_rem_nz_q;
+
+    logic        armed_q;
+    logic [15:0] pat_sr_q;
+    logic [4:0]  pat_bits_q;
+    logic        triggered_q;
 
     wire is_bit_mode  = (cfg_fault_mode == FAULT_BIT_FLIP)   ||
                         (cfg_fault_mode == FAULT_BIT_FORCE0) ||
@@ -161,13 +184,23 @@ module protocol_fault_injector (
                         (cfg_fault_mode == FAULT_GLITCH_0)   ||
                         (cfg_fault_mode == FAULT_GLITCH_1);
 
-    wire in_bit_win = cfg_fault_en && is_bit_mode && (cfg_fault_len != 8'd0) &&
-                      ({1'b0, bit_cnt_q} >= {1'b0, cfg_fault_offset}) &&
-                      ({1'b0, bit_cnt_q} <  win_end);
+    // 1-Byte / 2-Byte Masked Serial Pattern Matcher (LSB-first or MSB-first)
+    wire [15:0] pat_sr_next   = cfg_pat_msb ? {pat_sr_q[14:0], bit_in}
+                                            : {bit_in, pat_sr_q[15:1]};
+    wire [4:0]  pat_bits_next = (pat_bits_q == 5'd16) ? 5'd16 : (pat_bits_q + 5'd1);
 
-    wire in_cyc_win = cfg_fault_en && is_wire_mode && wire_active && (cfg_fault_len != 8'd0) &&
-                      ({1'b0, cyc_cnt_q} >= {1'b0, cfg_fault_offset}) &&
-                      ({1'b0, cyc_cnt_q} <  win_end);
+    wire [7:0]  cand_b0 = cfg_pat_msb ? (cfg_pat_2byte ? pat_sr_next[15:8] : pat_sr_next[7:0])
+                                      : (cfg_pat_2byte ? pat_sr_next[7:0]  : pat_sr_next[15:8]);
+    wire [7:0]  cand_b1 = cfg_pat_msb ? pat_sr_next[7:0] : pat_sr_next[15:8];
+
+    wire match_b0 = ((cand_b0 & cfg_mask0) == (cfg_pat0 & cfg_mask0));
+    wire match_b1 = ((cand_b1 & cfg_mask1) == (cfg_pat1 & cfg_mask1));
+    wire pat_hit  = cfg_pat_2byte ? ((pat_bits_next >= 5'd16) && match_b0 && match_b1)
+                                  : ((pat_bits_next >= 5'd8)  && match_b0);
+
+    // 2-gate output window decode (60+ MHz timing friendly)
+    wire in_bit_win = cfg_fault_en && is_bit_mode  && armed_q && bit_wait_zero_q && bit_rem_nz_q;
+    wire in_cyc_win = cfg_fault_en && is_wire_mode && wire_active && armed_q && cyc_wait_zero_q && cyc_rem_nz_q;
 
     // Combinational Bitstream Mutation
     always_comb begin
@@ -208,23 +241,63 @@ module protocol_fault_injector (
 
     assign trig_out        = (in_bit_win && bit_step) || in_cyc_win;
     assign fault_triggered = triggered_q;
+    assign fault_armed     = armed_q;
 
     always_ff @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            bit_cnt_q   <= 16'd0;
-            cyc_cnt_q   <= 16'd0;
-            triggered_q <= 1'b0;
+            bit_wait_q      <= 16'd0;
+            bit_wait_zero_q <= 1'b1;
+            bit_rem_q       <= 8'd0;
+            bit_rem_nz_q    <= 1'b0;
+            cyc_wait_q      <= 16'd0;
+            cyc_wait_zero_q <= 1'b1;
+            cyc_rem_q       <= 8'd0;
+            cyc_rem_nz_q    <= 1'b0;
+            armed_q         <= 1'b0;
+            pat_sr_q        <= 16'd0;
+            pat_bits_q      <= 5'd0;
+            triggered_q     <= 1'b0;
         end else if (frame_init || !cfg_fault_en) begin
-            bit_cnt_q   <= 16'd0;
-            cyc_cnt_q   <= 16'd0;
-            triggered_q <= 1'b0;
+            bit_wait_q      <= cfg_fault_offset;
+            bit_wait_zero_q <= (cfg_fault_offset == 16'd0);
+            bit_rem_q       <= cfg_fault_len;
+            bit_rem_nz_q    <= (cfg_fault_len != 8'd0);
+            cyc_wait_q      <= cfg_fault_offset;
+            cyc_wait_zero_q <= (cfg_fault_offset == 16'd0);
+            cyc_rem_q       <= cfg_fault_len;
+            cyc_rem_nz_q    <= (cfg_fault_len != 8'd0);
+            armed_q         <= !cfg_pat_en;
+            pat_sr_q        <= 16'd0;
+            pat_bits_q      <= 5'd0;
+            triggered_q     <= 1'b0;
         end else begin
-            // Saturating counters prevent wrap-around double-triggering on long frames
-            if (bit_step && (bit_cnt_q != 16'hFFFF)) begin
-                bit_cnt_q <= bit_cnt_q + 16'd1;
-            end
-            if (wire_active && (cyc_cnt_q != 16'hFFFF)) begin
-                cyc_cnt_q <= cyc_cnt_q + 16'd1;
+            if (!armed_q) begin
+                if (bit_step) begin
+                    pat_sr_q   <= pat_sr_next;
+                    pat_bits_q <= pat_bits_next;
+                    if (pat_hit) begin
+                        armed_q <= 1'b1;
+                    end
+                end
+            end else begin
+                if (bit_step) begin
+                    if (!bit_wait_zero_q) begin
+                        bit_wait_q      <= bit_wait_q - 16'd1;
+                        bit_wait_zero_q <= (bit_wait_q == 16'd1);
+                    end else if (bit_rem_nz_q) begin
+                        bit_rem_q       <= bit_rem_q - 8'd1;
+                        bit_rem_nz_q    <= (bit_rem_q != 8'd1);
+                    end
+                end
+                if (wire_active) begin
+                    if (!cyc_wait_zero_q) begin
+                        cyc_wait_q      <= cyc_wait_q - 16'd1;
+                        cyc_wait_zero_q <= (cyc_wait_q == 16'd1);
+                    end else if (cyc_rem_nz_q) begin
+                        cyc_rem_q       <= cyc_rem_q - 8'd1;
+                        cyc_rem_nz_q    <= (cyc_rem_q != 8'd1);
+                    end
+                end
             end
             if (trig_out) begin
                 triggered_q <= 1'b1;
@@ -502,8 +575,16 @@ module dmem_dma_engine (
     input  logic        fault_wire_n_in,
     output logic        fault_wire_p_out,
     output logic        fault_wire_n_out,
+    input  logic        fault_pat_en,
+    input  logic        fault_pat_2byte,
+    input  logic        fault_pat_msb,
+    input  logic [7:0]  fault_pat0,
+    input  logic [7:0]  fault_pat1,
+    input  logic [7:0]  fault_mask0,
+    input  logic [7:0]  fault_mask1,
     output logic        fault_trig_out,
-    output logic        fault_triggered
+    output logic        fault_triggered,
+    output logic        fault_armed
 );
 
     // =========================================================================
@@ -895,6 +976,13 @@ module dmem_dma_engine (
         .cfg_fault_offset (fault_offset),
         .cfg_fault_len    (fault_len),
         .cfg_pin_mask     (fault_pin_mask),
+        .cfg_pat_en       (fault_pat_en),
+        .cfg_pat_2byte    (fault_pat_2byte),
+        .cfg_pat_msb      (fault_pat_msb),
+        .cfg_pat0         (fault_pat0),
+        .cfg_pat1         (fault_pat1),
+        .cfg_mask0        (fault_mask0),
+        .cfg_mask1        (fault_mask1),
         .frame_init       (fault_frame_init),
         .bit_step         (fault_bit_step),
         .bit_in           (fault_bit_in),
@@ -905,7 +993,8 @@ module dmem_dma_engine (
         .wire_p_out       (fault_wire_p_out),
         .wire_n_out       (fault_wire_n_out),
         .trig_out         (fault_trig_out),
-        .fault_triggered  (fault_triggered)
+        .fault_triggered  (fault_triggered),
+        .fault_armed      (fault_armed)
     );
 
 endmodule : dmem_dma_engine

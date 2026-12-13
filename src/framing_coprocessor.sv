@@ -1,4 +1,3 @@
-`timescale 1ns / 1ps
 `default_nettype none
 
 // =============================================================================
@@ -8,6 +7,8 @@
 //          with DPLL edge-lock, and USB/CAN NRZI + Bit-Stuffer/Unstuffer).
 // =============================================================================
 `ifndef SYNTHESIS
+/* verilator lint_off UNUSEDPARAM */
+/* verilator lint_off UNUSED */
 package framing_pkg;
 
     // Selectable Hardware CRC Modes (all share a single 32-bit LFSR register)
@@ -27,6 +28,8 @@ package framing_pkg;
     } line_mode_e;
 
 endpackage : framing_pkg
+/* verilator lint_on UNUSED */
+/* verilator lint_on UNUSEDPARAM */
 `endif
 
 
