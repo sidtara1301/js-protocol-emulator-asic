@@ -1,7 +1,7 @@
 SIM ?= icarus
 TOPLEVEL_LANG ?= verilog
 SRC_DIR = $(PWD)/../src
-PROJECT_SOURCES = emulator_core.sv
+PROJECT_SOURCES = framing_coprocessor.sv execution_core_v2.sv dmem_dma_engine.sv protocol_emulator_v2_top.sv
 
 ifneq ($(GATES),yes)
 

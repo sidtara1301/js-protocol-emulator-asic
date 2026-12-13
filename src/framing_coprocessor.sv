@@ -7,6 +7,7 @@
 //          Framing Co-Processor (CRC-32/16/15/5, 10BASE-T Manchester Codec
 //          with DPLL edge-lock, and USB/CAN NRZI + Bit-Stuffer/Unstuffer).
 // =============================================================================
+`ifndef SYNTHESIS
 package framing_pkg;
 
     // Selectable Hardware CRC Modes (all share a single 32-bit LFSR register)
@@ -26,6 +27,7 @@ package framing_pkg;
     } line_mode_e;
 
 endpackage : framing_pkg
+`endif
 
 
 // =============================================================================
@@ -51,7 +53,10 @@ module crc_engine (
     output logic [31:0] crc_val,      // Finalized CRC value (inverted where required)
     output logic        crc_match     // 1 = RX frame + FCS passed integrity check
 );
-    import framing_pkg::*;
+    localparam logic [1:0] CRC_MODE_ETH32 = 2'd0;
+    localparam logic [1:0] CRC_MODE_USB16 = 2'd1;
+    localparam logic [1:0] CRC_MODE_USB5  = 2'd2;
+    localparam logic [1:0] CRC_MODE_CAN15 = 2'd3;
 
     logic [31:0] crc_q;
     logic        fb;
@@ -594,7 +599,9 @@ module framing_coprocessor (
     output logic        rx_stuff_err,         // 1 = USB/CAN bit-stuffing violation detected
     output logic [31:0] rx_crc_val            // Live RX CRC register value
 );
-    import framing_pkg::*;
+    localparam logic [1:0] LINE_MANCHESTER = 2'd1;
+    localparam logic [1:0] LINE_USB_NRZI   = 2'd2;
+    localparam logic [1:0] LINE_CAN_STUFF  = 2'd3;
 
     wire is_manch   = (cfg_line_mode == LINE_MANCHESTER);
     wire is_usb     = (cfg_line_mode == LINE_USB_NRZI);
