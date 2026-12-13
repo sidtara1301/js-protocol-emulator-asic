@@ -1729,7 +1729,7 @@ module tt_um_protocol_emulator (
         else        ena_q <= ena;
     end
 
-    wire active_tile = ena && rst_n;
+    wire active_tile = ena_q;
 
     protocol_emulator_v2_top u_soc (
         .clk               (clk),
