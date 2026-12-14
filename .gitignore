@@ -20,3 +20,4 @@ test/sim_build/
 *.vvp
 *.vcd
 *.vcd
+*.vcd
