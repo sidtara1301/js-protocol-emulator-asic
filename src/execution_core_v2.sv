@@ -1,4 +1,3 @@
-`timescale 1ns / 1ps
 `default_nettype none
 
 // =============================================================================
@@ -13,6 +12,8 @@
 //            - 16.8 Fractional Clock Divider with edge-triggered DPLL phase sync
 // =============================================================================
 `ifndef SYNTHESIS
+/* verilator lint_off UNUSEDPARAM */
+/* verilator lint_off UNUSED */
 package isa_v2_pkg;
 
     // 3-bit Core Opcodes (Bits [15:13])
@@ -73,6 +74,8 @@ package isa_v2_pkg;
     } shift_mode_v2_e;
 
 endpackage : isa_v2_pkg
+/* verilator lint_on UNUSED */
+/* verilator lint_on UNUSEDPARAM */
 `endif
 
 

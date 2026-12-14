@@ -3,9 +3,9 @@ project:
   title:        "Quad-Core Dual-SRAM Protocol Emulator SoC"
   author:       "sidtara"
   discord:      ""
-  description:  "Quad-core 1-cycle PIO SoC with dual 4KB SRAMs, DMA, RLE replay, fault injection, Ethernet/USB/CAN/UART/SPI/I2C"
+  description:  "60 MHz quad-core 1-cycle PIO SoC with dual 4KB SRAMs, DMA, RLE replay, pattern fault injector, timestamps"
   language:     "SystemVerilog"
-  clock_hz:     40000000
+  clock_hz:     60000000
 
   # How many tiles your design occupies? A single tile is about 202x155 uM.
   tiles: "8x4"
@@ -37,7 +37,7 @@ pinout:
   # Outputs
   uo[0]: "sm0_side_set (SM0 Dedicated Side-Set Output)"
   uo[1]: "host_spi_miso (Host SPI MISO)"
-  uo[2]: "fault_trig_out (Hardware Scope Trigger on Fault/Glitch)"
+  uo[2]: "fault_trig_out (Hardware Scope Trigger on Pattern/Offset Fault)"
   uo[3]: "host_irq_out (RX Descriptor Ready / Active RX FIFO Not Empty)"
   uo[4]: "sm1_side_set (SM1 Dedicated Side-Set Output)"
   uo[5]: "sm2_side_set (SM2 Dedicated Side-Set Output)"
