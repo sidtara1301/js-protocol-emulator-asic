@@ -41,8 +41,9 @@ package isa_v2_pkg;
         JSRC_GPIO_PIN  = 2'b00, // gpio_in[jmp_pin_sel_q] (v1 default)
         JSRC_COLLISION = 2'b01, // Sticky CAN/I2C open-drain collision_flag_q
         JSRC_RX_EOF    = 2'b10, // Sticky Framing Co-Processor RX EOF (10BASE-T TP_IDL)
-        JSRC_CRC_MATCH = 2'b11  // Live Framing Co-Processor RX CRC Match
+        JSRC_CRC_MATCH = 2'b11  // Live CoProc RX CRC Match (SM2) / TX Stream Done (SM0/1/3)
     } jmp_src_v2_e;
+    localparam logic [1:0] JSRC_TX_DONE = 2'b11;
 
     // 2-bit MOV Destinations (operand[7:6] during OP_MOV)
     typedef enum logic [1:0] {
@@ -219,6 +220,7 @@ module execution_core_v2 (
     // Status & Debug Outputs
     output logic        collision_flag,     // Sticky CAN/I2C open-drain arbitration loss
     output logic [5:0]  pc_debug,           // Current 6-bit Program Counter
+    output logic        osr_empty,          // 1 when OSR shifted out all 8 bits (osr_cnt_q >= 8)
 
     // Physical Protocol GPIO & Side-Set Signals
     input  logic [7:0]  gpio_in,            // Synchronized input pins
@@ -309,6 +311,7 @@ module execution_core_v2 (
     assign cpu_halted     = (state_q == ST_HALTED);
     assign collision_flag = collision_flag_q;
     assign pc_debug       = pc_q;
+    assign osr_empty      = osr_cnt_q[3];   // osr_cnt_q saturates at 4'd8 (0-gate FF decode)
 
     // -------------------------------------------------------------------------
     // 3. 16.8 Fractional Clock Divider + Edge-Synced DPLL Phase Reset
@@ -837,6 +840,7 @@ module protocol_sm_v2 (
     // Status & Physical Protocol Pins
     output logic        collision_flag,
     output logic [5:0]  pc_debug,
+    output logic        osr_empty,
     input  logic [7:0]  gpio_in_raw,
     output logic [7:0]  gpio_out,
     output logic [7:0]  gpio_oe,
@@ -935,6 +939,7 @@ module protocol_sm_v2 (
         .coproc_rx_crc_match (coproc_rx_crc_match),
         .collision_flag      (collision_flag),
         .pc_debug            (pc_debug),
+        .osr_empty           (osr_empty),
         .gpio_in             (sync_1_q),
         .gpio_out            (gpio_out),
         .gpio_oe             (gpio_oe),

@@ -873,6 +873,7 @@ module protocol_emulator_v2_top (
     // =========================================================================
     logic [3:0]  sm_halted;
     logic [3:0]  sm_coll;
+    logic [3:0]  sm_osr_empty;
     logic [3:0]  sm_tx_full, sm_tx_empty, sm_tx_ovf;
     logic [3:0]  sm_rx_full, sm_rx_empty, sm_rx_ovf;
     logic [3:0]  sm_tx_cnt [0:3];
@@ -1102,7 +1103,10 @@ module protocol_emulator_v2_top (
             wire sm_cp_rx_val = (g == 2) ? sm2_rx_valid_in     : 1'b0;
             wire sm_cp_rx_bit = (g == 2) ? coproc_rx_bit       : 1'b0;
             wire sm_cp_rx_eof = (g == 2) ? coproc_rx_eof       : 1'b0;
-            wire sm_cp_rx_crc = (g == 2) ? coproc_rx_crc_match : 1'b0;
+            // Variable-length TX completion flag (SM0/1/3): OSR empty + TX FIFO empty + TX DMA idle
+            wire sm_tx_done   = sm_osr_empty[g] && sm_tx_empty[g] &&
+                                ((g == 0) ? !(tx_dma_route_en_q && tx_dma_active) : 1'b1);
+            wire sm_cp_rx_crc = (g == 2) ? coproc_rx_crc_match : sm_tx_done;
 
             protocol_sm_v2 u_sm (
                 .clk                 (clk),
@@ -1148,6 +1152,7 @@ module protocol_emulator_v2_top (
                 .coproc_rx_crc_match (sm_cp_rx_crc),
                 .collision_flag      (sm_coll[g]),
                 .pc_debug            (sm_pc[g]),
+                .osr_empty           (sm_osr_empty[g]),
                 .gpio_in_raw         (sm_gpio_in_eff),
                 .gpio_out            (sm_gpio_out[g]),
                 .gpio_oe             (sm_gpio_oe[g]),
@@ -1684,6 +1689,7 @@ module protocol_emulator_v2_top (
         sm_rx_ovf,
         sm_tx_cnt[0], sm_tx_cnt[1], sm_tx_cnt[2], sm_tx_cnt[3],
         sm_pc[0], sm_pc[1], sm_pc[2], sm_pc[3],
+        sm_osr_empty[2],
         sm_coproc_tx_init[3:1],
         sm_coproc_tx_valid[3:1],
         sm_coproc_tx_bit[3:1],
