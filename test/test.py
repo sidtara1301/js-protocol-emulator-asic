@@ -82,6 +82,7 @@ JMP_COND_HIGH = 2
 JMP_X_NZ_DEC  = 3
 
 JSRC_RX_EOF   = 2
+JSRC_TX_DONE  = 3
 
 MOV_DEST_X      = 0
 MOV_DEST_PINDIR = 1
@@ -616,3 +617,82 @@ async def test_6_rle_bus_replay(dut):
 
     assert captured == expected, f"RLE sequence mismatch: {captured} != {expected}"
     assert ended_clean, "RLE replay did not release uio_oe back to 0x00 cleanly"
+
+
+def build_eth_tx_varlen_prog():
+    """Universal 13-instruction 10BASE-T TX microcode for ANY payload length (1..2,040B)."""
+    return [
+        asm(OP_MOV,  0, 0, 0, (MOV_DEST_SYS << 6) | (SYS_COPROC_CFG << 3) | 0b011),  # 0: Init TX/RX
+        asm(OP_MOV,  0, 0, 0, (MOV_DEST_SYS << 6) | (SYS_COPROC_CFG << 3) | 0b101),  # 1: AutoPull=1
+        asm(OP_MOV,  0, 0, 0, (MOV_DEST_SYS << 6) | (SYS_JMP_CFG << 3)    | JSRC_TX_DONE),  # 2: JMP=TX_DONE
+        asm(OP_PULL, 0, 0, 0, 0x00),                                                 # 3: Pull Pre[0]
+        asm(OP_MOV,  0, 0, 0, (MOV_DEST_X << 6)   | 63),                             # 4: 64b Pre+SFD
+        asm(OP_OUT,  0, 0, 0, 0b00_11_0000),                                         # 5: OUT no CRC
+        asm(OP_JMP,  0, 0, 0, (JMP_X_NZ_DEC << 6) | 5),                              # 6: Loop 64b
+        asm(OP_OUT,  0, 0, 0, 0b00_11_0001),                                         # 7: OUT + CRC32
+        asm(OP_JMP,  0, 0, 0, (JMP_COND_LOW << 6) | 7),                              # 8: Until TX_DONE
+        asm(OP_MOV,  0, 0, 0, (MOV_DEST_X << 6)   | 31),                             # 9: 32b FCS
+        asm(OP_OUT,  0, 0, 0, 0b00_11_0010),                                         # 10: Flush FCS
+        asm(OP_JMP,  0, 0, 0, (JMP_X_NZ_DEC << 6) | 10),                             # 11: Loop 32b
+        asm(OP_MOV,  0, 0, 0, (MOV_DEST_SYS << 6) | (SYS_HALT << 3)),                # 12: HALT->TP_IDL
+    ]
+
+
+# =============================================================================
+# TEST 7: v2.2 Variable-Length TX (> 64B & Back-to-Back Lengths, Zero Edits!)
+#         Loads universal 13-instruction TX program ONCE, then streams a 76B
+#         frame (72B payload > old 64B limit) followed by a 20B frame (16B
+#         payload) purely by changing REG_TX_DMA_LEN.
+# =============================================================================
+@cocotb.test()
+async def test_7_varlen_ethernet_over_64b(dut):
+    start_60mhz_clock(dut)
+    spi = HostSPI(dut)
+    await spi.reset_and_enable()
+
+    # Load universal variable-length TX & RX microcode ONCE
+    await spi.write_imem_slot(128, build_eth_tx_varlen_prog())
+    await spi.write_imem_slot(192, build_eth_rx_prog())
+    await spi.fast_boot_l0(0, 2)
+    await spi.fast_boot_l0(2, 3)
+
+    await spi.write_reg(REG_COPROC_CFG, 0b1_1_1_1_00_01)  # Manch, CRC32, TP_IDL, SFD, TX+Diff
+    await spi.write_reg(REG_COPROC_CFG2, 0b010_0_0011)    # half_clks=3 (60 MHz -> 10 Mbps)
+    await spi.write_reg(REG_LOOPBACK_CFG, 0x02)           # coproc_lb=1
+    await spi.write_reg(REG_FAULT_CFG, 0x00)
+    await spi.write_reg(REG_SM_SEL, 0b00_0_1_00_00)       # TX DMA -> SM0, RX DMA <- SM2
+
+    # Run 72B payload (> 64B!) then 16B payload WITHOUT reloading L0 microcode
+    for pay_len, seed in [(72, 0x10), (16, 0x90)]:
+        payload = [(seed + i) & 0xFF for i in range(pay_len)]
+        tx_len = 8 + pay_len
+        await spi.write_dmem(0x0000, [0x55] * 7 + [0xD5] + payload)
+
+        await spi.write_reg(REG_TS_CTRL, 0x01)
+        await spi.write_reg(REG_SM_RESET, 0xFF)
+        await spi.write_reg(REG_RX_DMA_CTRL, 0x02)
+        await spi.write_reg(REG_TX_DMA_BASE_LO, 0x00)
+        await spi.write_reg(REG_TX_DMA_BASE_HI, 0x00)
+        await spi.write_reg(REG_TX_DMA_LEN_LO, tx_len & 0xFF)
+        await spi.write_reg(REG_TX_DMA_LEN_HI, (tx_len >> 8) & 0x0F)
+
+        await spi.write_reg(REG_RX_DMA_CTRL, 0x01)
+        await spi.write_reg(REG_TX_DMA_CTRL, 0x01)
+        await spi.write_reg(REG_SM_RUN, 0x05)
+
+        for _ in range(50):
+            await ClockCycles(dut.clk, 120)
+            if (await spi.read_status()) & 0x80:
+                break
+        else:
+            raise AssertionError(f"Timed out waiting for {pay_len}B variable-length Ethernet frame")
+
+        desc = await spi.read_regs(REG_RX_DESC_START_LO, 4)
+        desc_start = ((desc[1] & 0x07) << 8) | desc[0]
+        desc_crc_ok = (desc[1] >> 6) & 1
+        desc_len = ((desc[3] & 0x0F) << 8) | desc[2]
+        assert desc_len == pay_len + 4, f"Expected {pay_len+4}B RX frame, got {desc_len}"
+        assert desc_crc_ok == 1, f"Expected CRC_OK=1 for {pay_len}B variable-length frame"
+
+        rx_payload = await spi.read_dmem(0x0800 + desc_start, pay_len)
+        assert rx_payload == payload, f"Variable-length {pay_len}B RX payload mismatch"

@@ -219,6 +219,8 @@ module tb_protocols_60mhz;
         integer      usb_ones, usb_stuffed, usb_bits;
         logic [7:0]  eth_payload [0:59];
         logic [7:0]  eth_rx_buf  [0:59];
+        logic [7:0]  eth_mtu_pay [0:1513];
+        logic [7:0]  eth_mtu_rx  [0:1513];
         logic [10:0] desc_start;
         logic [11:0] desc_len;
         logic        desc_crc_ok;
@@ -674,22 +676,22 @@ module tb_protocols_60mhz;
         //   Full 64B Wire Frame (60B payload + 4B FCS) + Dual 4 KB SRAM DMA + TS
         // =====================================================================
         reset_chip();
+        // Universal 13-instruction Variable-Length 10BASE-T TX (handles 1B .. 2,040B!)
         spi_cs_low();
         spi_xfer(CMD_WRITE_IMEM, d);
         spi_send16(16'd128);
         spi_send16(asm(OP_MOV,  1'b0, 1'b0, 3'd0, {MOV_DEST_SYS, SYS_COPROC_CFG, 3'b011}));
         spi_send16(asm(OP_MOV,  1'b0, 1'b0, 3'd0, {MOV_DEST_SYS, SYS_COPROC_CFG, 3'b101}));
+        spi_send16(asm(OP_MOV,  1'b0, 1'b0, 3'd0, {MOV_DEST_SYS, SYS_JMP_CFG, 1'b0, JSRC_TX_DONE}));
         spi_send16(asm(OP_PULL, 1'b0, 1'b0, 3'd0, 8'h00));
         spi_send16(asm(OP_MOV,  1'b0, 1'b0, 3'd0, {MOV_DEST_X, 6'd63}));
         spi_send16(asm(OP_OUT,  1'b0, 1'b0, 3'd0, 8'b00_11_0000));
-        spi_send16(asm(OP_JMP,  1'b0, 1'b0, 3'd0, {JMP_X_NZ_DEC, 6'd4}));
-        spi_send16(asm(OP_MOV,  1'b0, 1'b0, 3'd0, {MOV_DEST_X, 6'd59}));
-        for (i = 0; i < 8; i = i + 1)
-            spi_send16(asm(OP_OUT, 1'b0, 1'b0, 3'd0, 8'b00_11_0001));
-        spi_send16(asm(OP_JMP,  1'b0, 1'b0, 3'd0, {JMP_X_NZ_DEC, 6'd7}));
+        spi_send16(asm(OP_JMP,  1'b0, 1'b0, 3'd0, {JMP_X_NZ_DEC, 6'd5}));
+        spi_send16(asm(OP_OUT,  1'b0, 1'b0, 3'd0, 8'b00_11_0001));
+        spi_send16(asm(OP_JMP,  1'b0, 1'b0, 3'd0, {JMP_COND_LOW, 6'd7}));
         spi_send16(asm(OP_MOV,  1'b0, 1'b0, 3'd0, {MOV_DEST_X, 6'd31}));
         spi_send16(asm(OP_OUT,  1'b0, 1'b0, 3'd0, 8'b00_11_0010));
-        spi_send16(asm(OP_JMP,  1'b0, 1'b0, 3'd0, {JMP_X_NZ_DEC, 6'd17}));
+        spi_send16(asm(OP_JMP,  1'b0, 1'b0, 3'd0, {JMP_X_NZ_DEC, 6'd10}));
         spi_send16(asm(OP_MOV,  1'b0, 1'b0, 3'd0, {MOV_DEST_SYS, SYS_HALT, 3'd0}));
         spi_cs_high();
 
@@ -774,7 +776,78 @@ module tb_protocols_60mhz;
                 $fatal(1);
             end
         end
-        $display("[PASS] Protocol 6: 10BASE-T Ethernet @ 10.0 Mbps (64B DMA, 6x DPLL, dur=%0d clks, CRC-32 OK)", ts_dur);
+        $display("[PASS] Protocol 6A: 10BASE-T Ethernet 64B Min Frame @ 10.0 Mbps (dur=%0d clks, CRC-32 OK)", ts_dur);
+
+        // =====================================================================
+        // PROTOCOL 6B: Full 1,518-Byte IEEE 802.3 Max MTU 10BASE-T Frame!
+        //   Uses the EXACT SAME unmodified 13-instruction TX microcode — ONLY
+        //   REG_TX_DMA_LEN changes from 68 to 1522 (8B Pre/SFD + 1514B payload)!
+        // =====================================================================
+        for (i = 0; i < 1514; i = i + 1) eth_mtu_pay[i] = (i[7:0] ^ i[11:4] ^ 8'h5A);
+        spi_cs_low();
+        spi_xfer(CMD_WRITE_DMEM, d);
+        spi_send16(16'h0000);
+        for (i = 0; i < 7; i = i + 1) spi_xfer(8'h55, d);
+        spi_xfer(8'hD5, d);
+        for (i = 0; i < 1514; i = i + 1) spi_xfer(eth_mtu_pay[i], d);
+        spi_cs_high();
+
+        spi_write_reg(REG_TS_CTRL,        8'h01);
+        spi_write_reg(REG_SM_RESET,       8'hFF);
+        spi_write_reg(REG_RX_DMA_CTRL,    8'h02);
+        spi_write_reg(REG_TX_DMA_BASE_LO, 8'd0);
+        spi_write_reg(REG_TX_DMA_BASE_HI, 8'd0);
+        spi_write_reg(REG_TX_DMA_LEN_LO,  8'hF2); // 1522 = 0x05F2
+        spi_write_reg(REG_TX_DMA_LEN_HI,  8'h05);
+        spi_write_reg(REG_RX_DMA_CTRL,    8'h01);
+        spi_write_reg(REG_TX_DMA_CTRL,    8'h01);
+        spi_write_reg(REG_SM_RUN,         8'h05);
+
+        st = 8'h00;
+        while (!st[7]) begin
+            repeat (400) @(posedge clk);
+            spi_read_status(st);
+        end
+
+        spi_read_reg(REG_RX_DESC_START_LO, r0);
+        spi_read_reg(REG_RX_DESC_START_HI, r1);
+        desc_start  = {r1[2:0], r0};
+        desc_crc_ok = r1[6];
+        spi_read_reg(REG_RX_DESC_LEN_LO, r0);
+        spi_read_reg(REG_RX_DESC_LEN_HI, r1);
+        desc_len    = {r1[3:0], r0};
+
+        spi_cs_low();
+        spi_xfer(CMD_READ_DMEM, d);
+        spi_send16({4'd0, 1'b1, desc_start});
+        spi_xfer(8'h00, d);
+        for (i = 0; i < 1514; i = i + 1) spi_xfer(8'h00, eth_mtu_rx[i]);
+        spi_cs_high();
+
+        spi_cs_low();
+        spi_xfer(CMD_READ_REG, d);
+        spi_xfer(REG_TS_CTRL, d);
+        spi_xfer(8'h00, ts_st);
+        spi_xfer(8'h00, t0); spi_xfer(8'h00, t1); spi_xfer(8'h00, t2); ts_sof = {t2, t1, t0};
+        spi_xfer(8'h00, t0); spi_xfer(8'h00, t1); spi_xfer(8'h00, t2); ts_eof = {t2, t1, t0};
+        spi_cs_high();
+        ts_dur = ts_eof - ts_sof;
+
+        // 1518B * 8b * 6 clks/b = 72,864 clks + ~9 clks TP_IDL EOF = ~72,873 clks
+        if (desc_len !== 12'd1518 || !desc_crc_ok || !host_irq ||
+            ts_st[1:0] !== 2'b11 || ts_dur < 24'd72850 || ts_dur > 24'd72915) begin
+            $display("[FAIL] Protocol 6B (1518B MTU): len=%0d crc=%b irq=%b ts_dur=%0d",
+                     desc_len, desc_crc_ok, host_irq, ts_dur);
+            $fatal(1);
+        end
+        for (i = 0; i < 1514; i = i + 1) begin
+            if (eth_mtu_rx[i] !== eth_mtu_pay[i]) begin
+                $display("[FAIL] Protocol 6B (1518B MTU): byte %0d mismatch exp=0x%02x got=0x%02x",
+                         i, eth_mtu_pay[i], eth_mtu_rx[i]);
+                $fatal(1);
+            end
+        end
+        $display("[PASS] Protocol 6B: 10BASE-T Full 1,518B IEEE 802.3 Max MTU @ 10.0 Mbps (dur=%0d clks, CRC-32 OK!)", ts_dur);
         pass_count = pass_count + 1;
 
         $display("========================================================================");
