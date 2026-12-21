@@ -1,0 +1,19 @@
+read_verilog \
+    formal/lec/sram_blackbox.v \
+    formal/lec/sg13cmos5l_lec_models.v \
+    formal/lec/tt_um_protocol_emulator.v
+hierarchy -check -top tt_um_protocol_emulator
+proc
+flatten
+opt_expr
+opt_clean
+opt -nodffe -nosdff
+async2sync
+techmap
+opt -nodffe -nosdff
+dffunmap
+opt_expr
+opt_clean
+splitnets
+opt_clean
+write_json formal/lec/gate.json

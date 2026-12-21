@@ -1,0 +1,22 @@
+[tasks]
+prove
+cover
+
+[options]
+prove: mode prove
+cover: mode cover
+cover: depth 15
+
+[engines]
+prove: abc pdr
+cover: smtbmc bitwuzla
+
+[script]
+read -formal -sv fv_sram_iso_stub.sv dmem_dma_engine.sv fv_dma_iso.sv
+prep -top fv_dma_iso
+async2sync
+
+[files]
+fv_sram_iso_stub.sv
+../../src/dmem_dma_engine.sv
+fv_dma_iso.sv

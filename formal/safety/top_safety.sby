@@ -1,0 +1,25 @@
+[tasks]
+prove
+cover
+
+[options]
+prove: mode prove
+prove: depth 10
+cover: mode cover
+cover: depth 15
+
+[engines]
+smtbmc bitwuzla
+
+[script]
+read -formal -sv fv_sram_stub.sv framing_coprocessor.sv execution_core_v2.sv dmem_dma_engine.sv protocol_emulator_v2_top.sv fv_top_safety.sv
+prep -top fv_top_safety
+async2sync
+
+[files]
+../common/fv_sram_stub.sv
+../../src/framing_coprocessor.sv
+../../src/execution_core_v2.sv
+../../src/dmem_dma_engine.sv
+../../src/protocol_emulator_v2_top.sv
+fv_top_safety.sv

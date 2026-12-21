@@ -1,0 +1,23 @@
+read_verilog -sv \
+    formal/lec/sram_blackbox.v \
+    src/framing_coprocessor.sv \
+    src/execution_core_v2.sv \
+    src/dmem_dma_engine.sv \
+    src/protocol_emulator_v2_top.sv
+hierarchy -check -top tt_um_protocol_emulator
+proc
+flatten
+opt_expr
+opt_clean
+memory -nomap
+memory_map
+opt -nodffe -nosdff
+async2sync
+techmap
+opt -nodffe -nosdff
+dffunmap
+opt_expr
+opt_clean
+splitnets
+opt_clean
+write_json formal/lec/gold.json
