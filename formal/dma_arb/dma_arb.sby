@@ -1,0 +1,22 @@
+[tasks]
+bmc
+cover
+
+[options]
+bmc: mode bmc
+bmc: depth 18
+cover: mode cover
+cover: depth 18
+
+[engines]
+smtbmc bitwuzla
+
+[script]
+read -formal -sv fv_sram_stub.sv dmem_dma_engine.sv fv_dma_arb.sv
+prep -top fv_dma_arb
+async2sync
+
+[files]
+../common/fv_sram_stub.sv
+../../src/dmem_dma_engine.sv
+fv_dma_arb.sv

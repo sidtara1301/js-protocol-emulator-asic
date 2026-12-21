@@ -1,0 +1,21 @@
+[tasks]
+prove
+cover
+
+[options]
+prove: mode prove
+cover: mode cover
+cover: depth 20
+
+[engines]
+prove: abc pdr
+cover: smtbmc bitwuzla
+
+[script]
+read -formal -sv execution_core_v2.sv fv_sync_fifo.sv
+prep -top fv_sync_fifo
+async2sync
+
+[files]
+../../src/execution_core_v2.sv
+fv_sync_fifo.sv

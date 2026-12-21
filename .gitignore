@@ -7,7 +7,7 @@ runs
 tt_submission
 src/user_config.json
 src/config_merged.json
-test/sim_build
+test/sim_build/
 test/__pycache__/
 test/results.xml
 test/gate_level_netlist.v
@@ -15,9 +15,25 @@ test/gate_level_netlist.v
 __pycache__/
 *.pyc
 *.vvp
-test/sim_build/
 
-*.vvp
-*.vcd
-*.vcd
-*.vcd
+# Phase 5 formal verification & LEC build artifacts
+formal/safety/top_safety_*/
+formal/fifo/sync_fifo_*/
+formal/core_isa/core_isa_*/
+formal/framing/crc_*/
+formal/framing/nrzi_bitstuff_*/
+formal/framing/manchester_*/
+formal/dma_arb/dma_arb_*/
+formal/dma_arb/dma_iso_*/
+formal/lec/*.json
+formal/lec/*.aig
+formal/lec/*.log
+formal/lec/pdr_cex.txt
+formal/safety/top_safety/
+formal/fifo/sync_fifo/
+formal/core_isa/core_isa/
+formal/framing/crc/
+formal/framing/nrzi_bitstuff/
+formal/framing/manchester/
+formal/dma_arb/dma_arb/
+formal/dma_arb/dma_iso/

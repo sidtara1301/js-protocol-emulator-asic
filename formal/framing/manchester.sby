@@ -1,0 +1,21 @@
+[tasks]
+bmc
+cover
+
+[options]
+bmc: mode bmc
+bmc: depth 52
+cover: mode cover
+cover: depth 52
+
+[engines]
+smtbmc bitwuzla
+
+[script]
+read -formal -sv framing_coprocessor.sv fv_manchester.sv
+prep -top fv_manchester
+async2sync
+
+[files]
+../../src/framing_coprocessor.sv
+fv_manchester.sv

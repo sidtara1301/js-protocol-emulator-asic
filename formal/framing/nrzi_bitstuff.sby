@@ -1,0 +1,21 @@
+[tasks]
+prove
+cover
+
+[options]
+prove: mode prove
+cover: mode cover
+cover: depth 20
+
+[engines]
+prove: abc pdr
+cover: smtbmc bitwuzla
+
+[script]
+read -formal -sv framing_coprocessor.sv fv_nrzi_bitstuff.sv
+prep -top fv_nrzi_bitstuff
+async2sync
+
+[files]
+../../src/framing_coprocessor.sv
+fv_nrzi_bitstuff.sv
