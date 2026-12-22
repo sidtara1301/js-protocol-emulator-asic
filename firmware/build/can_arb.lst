@@ -1,0 +1,12 @@
+; Listing for firmware/can_arb.asm (v2.2 ISA — 8/32 L0 words)
+; Labels: {'arb_lost': 7}
+; ADDR | HEX  | OP  SS DLY OPERAND  | DISASSEMBLY                  | SOURCE
+; -----+------+---------------------+------------------------------+-------------------------
+  0000 | E0F2 | 111 00 000 11110010 | ODPIN 2                      |     ODPIN CAN_PIN                   ; Hardware-lock Pin 2 open-drain
+  0001 | A000 | 101 00 000 00000000 | PULL                         |     PULL                            ; Load arbitration bit (MSB=1 recessive)
+  0002 | 42C2 | 010 00 010 11000010 | OUT OD MSB, 2 [2]            |     OUT OD MSB, CAN_PIN [2]         ; Release recessive (OE=0), wait 2-FF sync
+  0003 | 6082 | 011 00 000 10000010 | IN MSB, 2                    |     IN  MSB, CAN_PIN                ; Sample bus: dominant 0 while OE=0 -> COLLISION!
+  0004 | E0D1 | 111 00 000 11010001 | JMPCFG COLLISION             |     JMPCFG COLLISION                ; Select hardware collision_flag_q as JMP source
+  0005 | 8087 | 100 00 000 10000111 | JMP COND_HIGH, 7             |     JMP COND_HIGH, arb_lost         ; Branch immediately on arbitration loss
+  0006 | F0F8 | 111 10 000 11111000 | HALT side 0                  |     HALT side 0                     ; Won arbitration
+  0007 | F8F8 | 111 11 000 11111000 | HALT side 1                  |     HALT side 1                     ; Lost arbitration (assert sm0_side_set=1)

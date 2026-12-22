@@ -1,0 +1,10 @@
+; Listing for firmware/custom_qbus_rx.asm (v2.2 ISA — 6/32 L0 words)
+; Labels: {'rx_nib_loop': 3}
+; ADDR | HEX  | OP  SS DLY OPERAND  | DISASSEMBLY                  | SOURCE
+; -----+------+---------------------+------------------------------+-------------------------
+  0000 | E0DE | 111 00 000 11011110 | COPROC_AUTO PUSH             |     COPROC_AUTO PUSH                ; Auto-push every 2 nibbles (8 bits) to RX FIFO
+  0001 | E007 | 111 00 000 00000111 | MOV X, 7                     |     MOV X, 7                        ; Capture 8 nibbles (4-byte QBus-4 packet)
+  0002 | 20E0 | 001 00 000 11100000 | WAIT 1, IRQ CLR, 0           |     WAIT 1, IRQ CLR, 0              ; Block until SM0 raises IRQ #0 (auto-clear)
+  0003 | 60A0 | 011 00 000 10100000 | IN MSB 4B, 0                 |     IN MSB 4B, 0                    ; Sample 4-bit nibble from uio[3:0]
+  0004 | 80C3 | 100 00 000 11000011 | JMP X--, 3                   |     JMP X--, rx_nib_loop            ; 2 ticks (8 clks) / nibble = 30.0 Mbps exact
+  0005 | E0F8 | 111 00 000 11111000 | HALT                         |     HALT

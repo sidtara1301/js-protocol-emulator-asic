@@ -1,0 +1,15 @@
+; Listing for firmware/spi_aux_master.asm (v2.2 ISA — 11/32 L0 words)
+; Labels: {'spi_loop': 2, 'bit_loop': 5}
+; ADDR | HEX  | OP  SS DLY OPERAND  | DISASSEMBLY                  | SOURCE
+; -----+------+---------------------+------------------------------+-------------------------
+  0000 | 1088 | 000 10 000 10001000 | SET 0x8, 0x8 side 0          |     SET CS_MASK, 0b1000 side 0      ; CS_N = 1 (Idle HIGH), SCLK = 0
+  0001 | F058 | 111 10 000 01011000 | MOV PINDIR, 0b011000 side 0  |     MOV PINDIR, 0b011000 side 0     ; uio[3]=CS_N Out, uio[4]=MOSI Out, uio[5]=MISO In
+  0002 | B000 | 101 10 000 00000000 | PULL side 0                  |     PULL side 0                     ; Blocking pull of TX byte into OSR
+  0003 | F007 | 111 10 000 00000111 | MOV X, 7 side 0              |     MOV X, 7 side 0                 ; 8 bits MSB-first
+  0004 | 1180 | 000 10 001 10000000 | SET 0x8, 0x0 side 0 [1]      |     SET CS_MASK, 0b0000 side 0 [1]  ; Assert CS_N LOW (2-tick setup)
+  0005 | 5144 | 010 10 001 01000100 | OUT MSB, 4 side 0 [1]        |     OUT MSB, MOSI_PIN side 0 [1]    ; Drive MOSI while SCLK = 0 (2 ticks)
+  0006 | 7885 | 011 11 000 10000101 | IN MSB, 5 side 1             |     IN  MSB, MISO_PIN side 1        ; Sample MISO on SCLK rising edge (1 tick)
+  0007 | 80C5 | 100 00 000 11000101 | JMP X--, 5                   |     JMP X--, bit_loop               ; Hold SCLK = 1 (1 tick) -> exact 50% duty cycle
+  0008 | D100 | 110 10 001 00000000 | PUSH side 0 [1]              |     PUSH side 0 [1]                 ; SCLK = 0, push MISO byte to RX FIFO, CS hold
+  0009 | 1188 | 000 10 001 10001000 | SET 0x8, 0x8 side 0 [1]      |     SET CS_MASK, 0b1000 side 0 [1]  ; Deassert CS_N HIGH
+  0010 | 9002 | 100 10 000 00000010 | JMP 2 side 0                 |     JMP spi_loop side 0

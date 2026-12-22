@@ -1,0 +1,12 @@
+; Listing for firmware/custom_qbus_tx.asm (v2.2 ISA — 8/32 L0 words)
+; Labels: {'nib_loop': 5}
+; ADDR | HEX  | OP  SS DLY OPERAND  | DISASSEMBLY                  | SOURCE
+; -----+------+---------------------+------------------------------+-------------------------
+  0000 | F04F | 111 10 000 01001111 | MOV PINDIR, 0b001111 side 0  |     MOV PINDIR, 0b001111 side 0     ; uio[3:0] = 4-bit parallel output bus, clk=0
+  0001 | E0DD | 111 00 000 11011101 | COPROC_AUTO PULL             |     COPROC_AUTO PULL                ; Enable AutoPull from 8B TX FIFO
+  0002 | E0D3 | 111 00 000 11010011 | JMPCFG TX_DONE               |     JMPCFG TX_DONE                  ; Loop until OSR & TX FIFO empty
+  0003 | B000 | 101 10 000 00000000 | PULL side 0                  |     PULL side 0                     ; Load first frame byte
+  0004 | F0C0 | 111 10 000 11000000 | IRQ_SET 0 side 0             |     IRQ_SET 0 side 0                ; Synchronize SM1 receiver via shared IRQ #0
+  0005 | 5860 | 010 11 000 01100000 | OUT MSB 4B, 0 side 1         |     OUT MSB 4B, 0 side 1            ; Drive 4-bit nibble on uio[3:0], strobe clk=1
+  0006 | 9045 | 100 10 000 01000101 | JMP COND_LOW, 5 side 0       |     JMP COND_LOW, nib_loop side 0   ; Return clk=0 & continue until frame done
+  0007 | F0F8 | 111 10 000 11111000 | HALT side 0                  |     HALT side 0
