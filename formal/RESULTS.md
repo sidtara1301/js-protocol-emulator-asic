@@ -34,7 +34,7 @@ All formal proofs run against the **byte-identical frozen `v2.2` RTL** (`src/*.s
 
 ## 3. RTL-to-Post-PnR Gate-Level Formal LEC (`make -f formal/Makefile lec`)
 
-Full sequential Logical Equivalence Checking between the frozen `v2.2` RTL (`src/*.sv`) and the flattened post-PnR IHP SG13CMOS5L gate-level netlist (`formal/lec/tt_um_protocol_emulator.v`), with both hard SRAM macros (`RM_IHPSG13_1P_512x32_c2_bm_bist`, `RM_IHPSG13_1P_1024x32_c2_bm_bist`) cutpointed to top-level interfaces.
+Full sequential Logical Equivalence Checking between the frozen `v2.2` RTL (`src/*.sv`) and the flattened post-PnR IHP SG13CMOS5L gate-level netlist (`formal/lec/tt_um_protocol_emulator.v`), with both hard SRAM macros (2x `RM_IHPSG13_1P_1024x32_c2_bm_bist`) cutpointed to top-level interfaces.
 
 | Metric | Result |
 | :--- | :--- |
