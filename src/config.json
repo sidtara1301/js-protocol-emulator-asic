@@ -1,26 +1,46 @@
 {
-  "//": "Tiny Tapeout IHP SG13CMOS5L config with RM_IHPSG13_1P_1024x32_c2_bm_bist and ExtendPowerStripes",
-
-  "PL_TARGET_DENSITY_PCT": 60,
-  "CLOCK_PERIOD": 20,
-  "PL_RESIZER_HOLD_SLACK_MARGIN": 0.1,
-  "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.05,
+  "//": "Tiny Tapeout IHP SG13CMOS5L Dual-SRAM v2 SoC config (IMEM + DMEM) with ExtendPowerStripes",
+  "PL_TARGET_DENSITY_PCT": 58,
+  "CLOCK_PERIOD": 16.667,
+  "DEFAULT_CORNER": "nom_slow_1p08V_125C",
+  "SYNTH_STRATEGY": "DELAY 4",
+  "MAX_TRANSITION_CONSTRAINT": 0.8,
+  "DESIGN_REPAIR_MAX_WIRE_LENGTH": 400,
+  "GRT_DESIGN_REPAIR_MAX_WIRE_LENGTH": 400,
+  "PL_RESIZER_SETUP_SLACK_MARGIN": 4.0,
+  "GRT_RESIZER_SETUP_SLACK_MARGIN": 3.5,
+  "RUN_POST_GRT_DESIGN_REPAIR": true,
+  "RUN_POST_GRT_RESIZER_TIMING": true,
+  "DESIGN_REPAIR_MAX_SLEW_PCT": 25,
+  "DESIGN_REPAIR_MAX_CAP_PCT": 25,
+  "GRT_DESIGN_REPAIR_MAX_SLEW_PCT": 25,
+  "GRT_DESIGN_REPAIR_MAX_CAP_PCT": 25,
+  "PL_RESIZER_HOLD_SLACK_MARGIN": 0.3,
+  "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.3,
   "RUN_LINTER": 1,
   "LINTER_INCLUDE_PDK_MODELS": 1,
   "CLOCK_PORT": "clk",
-
   "meta": {
     "flow": "Classic",
     "substituting_steps": {
       "+OpenROAD.GeneratePDN": "Project.ExtendPowerStripes"
     }
   },
-
   "MACROS": {
     "RM_IHPSG13_1P_1024x32_c2_bm_bist": {
       "instances": {
-        "u_emulator.u_sram.u_ihp_sram": {
-          "location": [3.36, 3.78],
+        "u_soc.u_imem_sram.u_ihp_imem_sram": {
+          "location": [
+            3.36,
+            3.78
+          ],
+          "orientation": "FS"
+        },
+        "u_soc.u_dmem_dma.u_dmem.u_ihp_data_sram": {
+          "location": [
+            812.64,
+            3.78
+          ],
           "orientation": "FS"
         }
       },
@@ -46,40 +66,39 @@
       }
     }
   },
-
   "PDN_MACRO_CONNECTIONS": [
-    "u_emulator.u_sram.u_ihp_sram VPWR VGND VDD! VSS!",
-    "u_emulator.u_sram.u_ihp_sram VPWR VGND VDDARRAY! VSS!"
+    "u_soc.u_imem_sram.u_ihp_imem_sram VPWR VGND VDD! VSS!",
+    "u_soc.u_imem_sram.u_ihp_imem_sram VPWR VGND VDDARRAY! VSS!",
+    "u_soc.u_dmem_dma.u_dmem.u_ihp_data_sram VPWR VGND VDD! VSS!",
+    "u_soc.u_dmem_dma.u_dmem.u_ihp_data_sram VPWR VGND VDDARRAY! VSS!"
   ],
-
-"PDN_CFG": "dir::pdn_cfg.tcl",
-  "EXTEND_STRIPES_SRAM_ARRAY_EVERY_OTHER": true,
+  "PDN_CFG": "dir::pdn_cfg.tcl",
+  "EXTEND_STRIPES_SRAM_ARRAY_EVERY_OTHER": false,
   "ERROR_ON_PDN_VIOLATIONS": 0,
   "RUN_MAGIC_DRC": 0,
   "ERROR_ON_ILLEGAL_OVERLAPS": 0,
   "RUN_IRDROP_REPORT": false,
-
   "RUN_KLAYOUT_XOR": 0,
   "RUN_KLAYOUT_DRC": 0,
-  "DESIGN_REPAIR_BUFFER_OUTPUT_PORTS": 0,
-
+  "DESIGN_REPAIR_BUFFER_OUTPUT_PORTS": 1,
   "TOP_MARGIN_MULT": 1,
   "BOTTOM_MARGIN_MULT": 1,
   "LEFT_MARGIN_MULT": 6,
   "RIGHT_MARGIN_MULT": 6,
-
   "FP_SIZING": "absolute",
-  "GRT_ALLOW_CONGESTION": 1,
+  "GRT_ALLOW_CONGESTION": 0,
   "FP_IO_HLENGTH": 2,
   "FP_IO_VLENGTH": 2,
-
   "FP_PDN_VPITCH": 44.96,
   "FP_PDN_VWIDTH": 2.1,
   "FP_PDN_VSPACING": 3.52,
   "FP_PDN_VOFFSET": 6.15,
-
   "RUN_CTS": 1,
   "FP_PDN_MULTILAYER": 0,
   "MAGIC_DEF_LABELS": 0,
-  "MAGIC_WRITE_LEF_PINONLY": 1
+  "MAGIC_WRITE_LEF_PINONLY": 1,
+  "GRT_ADJUSTMENT": 0.1,
+  "GRT_MACRO_EXTENSION": 0,
+  "GRT_ANTENNA_ITERS": 10,
+  "GRT_ANTENNA_MARGIN": 10
 }
