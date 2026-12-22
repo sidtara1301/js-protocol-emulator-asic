@@ -1,0 +1,31 @@
+; Listing for firmware/usb_ls_tx.asm (v2.2 ISA — 27/32 L0 words)
+; Labels: {}
+; ADDR | HEX  | OP  SS DLY OPERAND  | DISASSEMBLY                  | SOURCE
+; -----+------+---------------------+------------------------------+-------------------------
+  0000 | E0DB | 111 00 000 11011011 | COPROC_INIT TX, RX           |     COPROC_INIT TX, RX              ; Seed USB CRC-16 (0xFFFF) & NRZI/6-ones stuffer
+  0001 | A000 | 101 00 000 00000000 | PULL                         |     PULL                            ; Load 8-bit USB payload into OSR
+  0002 | 4031 | 010 00 000 00110001 | OUT COPROC LSB CRC           |     OUT COPROC LSB CRC              ; Shift 8 payload bits LSB-first + CRC-16
+  0003 | 4031 | 010 00 000 00110001 | OUT COPROC LSB CRC           |     OUT COPROC LSB CRC              ; Shift 8 payload bits LSB-first + CRC-16
+  0004 | 4031 | 010 00 000 00110001 | OUT COPROC LSB CRC           |     OUT COPROC LSB CRC              ; Shift 8 payload bits LSB-first + CRC-16
+  0005 | 4031 | 010 00 000 00110001 | OUT COPROC LSB CRC           |     OUT COPROC LSB CRC              ; Shift 8 payload bits LSB-first + CRC-16
+  0006 | 4031 | 010 00 000 00110001 | OUT COPROC LSB CRC           |     OUT COPROC LSB CRC              ; Shift 8 payload bits LSB-first + CRC-16
+  0007 | 4031 | 010 00 000 00110001 | OUT COPROC LSB CRC           |     OUT COPROC LSB CRC              ; Shift 8 payload bits LSB-first + CRC-16
+  0008 | 4031 | 010 00 000 00110001 | OUT COPROC LSB CRC           |     OUT COPROC LSB CRC              ; Shift 8 payload bits LSB-first + CRC-16
+  0009 | 4031 | 010 00 000 00110001 | OUT COPROC LSB CRC           |     OUT COPROC LSB CRC              ; Shift 8 payload bits LSB-first + CRC-16
+  0010 | 4032 | 010 00 000 00110010 | OUT COPROC LSB FLUSH         |     OUT COPROC LSB FLUSH            ; Flush 16-bit hardware CRC-16
+  0011 | 4032 | 010 00 000 00110010 | OUT COPROC LSB FLUSH         |     OUT COPROC LSB FLUSH            ; Flush 16-bit hardware CRC-16
+  0012 | 4032 | 010 00 000 00110010 | OUT COPROC LSB FLUSH         |     OUT COPROC LSB FLUSH            ; Flush 16-bit hardware CRC-16
+  0013 | 4032 | 010 00 000 00110010 | OUT COPROC LSB FLUSH         |     OUT COPROC LSB FLUSH            ; Flush 16-bit hardware CRC-16
+  0014 | 4032 | 010 00 000 00110010 | OUT COPROC LSB FLUSH         |     OUT COPROC LSB FLUSH            ; Flush 16-bit hardware CRC-16
+  0015 | 4032 | 010 00 000 00110010 | OUT COPROC LSB FLUSH         |     OUT COPROC LSB FLUSH            ; Flush 16-bit hardware CRC-16
+  0016 | 4032 | 010 00 000 00110010 | OUT COPROC LSB FLUSH         |     OUT COPROC LSB FLUSH            ; Flush 16-bit hardware CRC-16
+  0017 | 4032 | 010 00 000 00110010 | OUT COPROC LSB FLUSH         |     OUT COPROC LSB FLUSH            ; Flush 16-bit hardware CRC-16
+  0018 | 4032 | 010 00 000 00110010 | OUT COPROC LSB FLUSH         |     OUT COPROC LSB FLUSH            ; Flush 16-bit hardware CRC-16
+  0019 | 4032 | 010 00 000 00110010 | OUT COPROC LSB FLUSH         |     OUT COPROC LSB FLUSH            ; Flush 16-bit hardware CRC-16
+  0020 | 4032 | 010 00 000 00110010 | OUT COPROC LSB FLUSH         |     OUT COPROC LSB FLUSH            ; Flush 16-bit hardware CRC-16
+  0021 | 4032 | 010 00 000 00110010 | OUT COPROC LSB FLUSH         |     OUT COPROC LSB FLUSH            ; Flush 16-bit hardware CRC-16
+  0022 | 4032 | 010 00 000 00110010 | OUT COPROC LSB FLUSH         |     OUT COPROC LSB FLUSH            ; Flush 16-bit hardware CRC-16
+  0023 | 4032 | 010 00 000 00110010 | OUT COPROC LSB FLUSH         |     OUT COPROC LSB FLUSH            ; Flush 16-bit hardware CRC-16
+  0024 | 4032 | 010 00 000 00110010 | OUT COPROC LSB FLUSH         |     OUT COPROC LSB FLUSH            ; Flush 16-bit hardware CRC-16
+  0025 | 4032 | 010 00 000 00110010 | OUT COPROC LSB FLUSH         |     OUT COPROC LSB FLUSH            ; Flush 16-bit hardware CRC-16
+  0026 | E0F8 | 111 00 000 11111000 | HALT                         |     HALT

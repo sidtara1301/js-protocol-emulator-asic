@@ -1,0 +1,17 @@
+; Listing for firmware/eth_10baset_tx.asm (v2.2 ISA — 13/32 L0 words)
+; Labels: {'pre_loop': 5, 'pay_loop': 7, 'fcs_loop': 10}
+; ADDR | HEX  | OP  SS DLY OPERAND  | DISASSEMBLY                  | SOURCE
+; -----+------+---------------------+------------------------------+-------------------------
+  0000 | E0DB | 111 00 000 11011011 | COPROC_INIT TX, RX           |     COPROC_INIT TX, RX              ; Seed TX CRC-32 (0xFFFFFFFF)
+  0001 | E0DD | 111 00 000 11011101 | COPROC_AUTO PULL             |     COPROC_AUTO PULL                ; Enable zero-stall AutoPull from TX DMA FIFO
+  0002 | E0D3 | 111 00 000 11010011 | JMPCFG TX_DONE               |     JMPCFG TX_DONE                  ; Branch condition = v2.2 JSRC_TX_DONE
+  0003 | A000 | 101 00 000 00000000 | PULL                         |     PULL                            ; Pull Preamble byte 0
+  0004 | E03F | 111 00 000 00111111 | MOV X, 63                    |     MOV X, 63                       ; 64 bits = 7B Preamble (0x55) + 1B SFD (0xD5)
+  0005 | 4030 | 010 00 000 00110000 | OUT COPROC LSB RAW           |     OUT COPROC LSB RAW              ; Shift Preamble/SFD without CRC accumulation
+  0006 | 80C5 | 100 00 000 11000101 | JMP X--, 5                   |     JMP X--, pre_loop
+  0007 | 4031 | 010 00 000 00110001 | OUT COPROC LSB CRC           |     OUT COPROC LSB CRC              ; Stream payload bytes + live hardware CRC-32
+  0008 | 8047 | 100 00 000 01000111 | JMP COND_LOW, 7              |     JMP COND_LOW, pay_loop          ; Loop until OSR, TX FIFO & TX DMA are all empty
+  0009 | E01F | 111 00 000 00011111 | MOV X, 31                    |     MOV X, 31                       ; 32 bits = 4B IEEE 802.3 FCS
+  0010 | 4032 | 010 00 000 00110010 | OUT COPROC LSB FLUSH         |     OUT COPROC LSB FLUSH            ; Shift out hardware CRC-32 FCS
+  0011 | 80CA | 100 00 000 11001010 | JMP X--, 10                  |     JMP X--, fcs_loop
+  0012 | E0F8 | 111 00 000 11111000 | HALT                         |     HALT                            ; Drops tx_valid -> CoProc emits IEEE 802.3 TP_IDL

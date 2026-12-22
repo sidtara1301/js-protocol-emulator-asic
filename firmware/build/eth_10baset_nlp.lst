@@ -1,0 +1,10 @@
+; Listing for firmware/eth_10baset_nlp.asm (v2.2 ISA — 6/32 L0 words)
+; Labels: {'nlp_loop': 1, 'gap_loop': 4}
+; ADDR | HEX  | OP  SS DLY OPERAND  | DISASSEMBLY                  | SOURCE
+; -----+------+---------------------+------------------------------+-------------------------
+  0000 | 0031 | 000 00 000 00110001 | SET 0x3, 0x1                 |     SET TX_MASK, 0b0001         ; Preload positive differential NLP (TX+=1, TX-=0)
+  0001 | E543 | 111 00 101 01000011 | MOV PINDIR, 0b000011 [5]     |     MOV PINDIR, 0b000011 [5]    ; Drive uio[1:0]=(1,0) for 6 ticks (100.0 ns @ 60 MHz)
+  0002 | E040 | 111 00 000 01000000 | MOV PINDIR, 0b000000         |     MOV PINDIR, 0b000000        ; Release uio[1:0] back to CoProc idle (0,0)
+  0003 | E03F | 111 00 000 00111111 | MOV X, 63                    |     MOV X, 63                   ; Inter-pulse quiet counter
+  0004 | 87C4 | 100 00 111 11000100 | JMP X--, 4 [7]               |     JMP X--, gap_loop [7]       ; Wait 64 * 8 = 512 ticks (8.53 us @ div=1)
+  0005 | 8001 | 100 00 000 00000001 | JMP 1                        |     JMP nlp_loop                ; Continuous link keepalive

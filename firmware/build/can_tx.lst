@@ -1,0 +1,30 @@
+; Listing for firmware/can_tx.asm (v2.2 ISA — 26/32 L0 words)
+; Labels: {}
+; ADDR | HEX  | OP  SS DLY OPERAND  | DISASSEMBLY                  | SOURCE
+; -----+------+---------------------+------------------------------+-------------------------
+  0000 | E0DB | 111 00 000 11011011 | COPROC_INIT TX, RX           |     COPROC_INIT TX, RX              ; Seed TX CRC-15 (0x0000) & 5-bit stuffer
+  0001 | A000 | 101 00 000 00000000 | PULL                         |     PULL                            ; Load 8-bit CAN payload into OSR
+  0002 | 4071 | 010 00 000 01110001 | OUT COPROC MSB CRC           |     OUT COPROC MSB CRC              ; Shift 8 payload bits MSB-first + CRC-15
+  0003 | 4071 | 010 00 000 01110001 | OUT COPROC MSB CRC           |     OUT COPROC MSB CRC              ; Shift 8 payload bits MSB-first + CRC-15
+  0004 | 4071 | 010 00 000 01110001 | OUT COPROC MSB CRC           |     OUT COPROC MSB CRC              ; Shift 8 payload bits MSB-first + CRC-15
+  0005 | 4071 | 010 00 000 01110001 | OUT COPROC MSB CRC           |     OUT COPROC MSB CRC              ; Shift 8 payload bits MSB-first + CRC-15
+  0006 | 4071 | 010 00 000 01110001 | OUT COPROC MSB CRC           |     OUT COPROC MSB CRC              ; Shift 8 payload bits MSB-first + CRC-15
+  0007 | 4071 | 010 00 000 01110001 | OUT COPROC MSB CRC           |     OUT COPROC MSB CRC              ; Shift 8 payload bits MSB-first + CRC-15
+  0008 | 4071 | 010 00 000 01110001 | OUT COPROC MSB CRC           |     OUT COPROC MSB CRC              ; Shift 8 payload bits MSB-first + CRC-15
+  0009 | 4071 | 010 00 000 01110001 | OUT COPROC MSB CRC           |     OUT COPROC MSB CRC              ; Shift 8 payload bits MSB-first + CRC-15
+  0010 | 4072 | 010 00 000 01110010 | OUT COPROC MSB FLUSH         |     OUT COPROC MSB FLUSH            ; Flush 15-bit hardware CRC-15
+  0011 | 4072 | 010 00 000 01110010 | OUT COPROC MSB FLUSH         |     OUT COPROC MSB FLUSH            ; Flush 15-bit hardware CRC-15
+  0012 | 4072 | 010 00 000 01110010 | OUT COPROC MSB FLUSH         |     OUT COPROC MSB FLUSH            ; Flush 15-bit hardware CRC-15
+  0013 | 4072 | 010 00 000 01110010 | OUT COPROC MSB FLUSH         |     OUT COPROC MSB FLUSH            ; Flush 15-bit hardware CRC-15
+  0014 | 4072 | 010 00 000 01110010 | OUT COPROC MSB FLUSH         |     OUT COPROC MSB FLUSH            ; Flush 15-bit hardware CRC-15
+  0015 | 4072 | 010 00 000 01110010 | OUT COPROC MSB FLUSH         |     OUT COPROC MSB FLUSH            ; Flush 15-bit hardware CRC-15
+  0016 | 4072 | 010 00 000 01110010 | OUT COPROC MSB FLUSH         |     OUT COPROC MSB FLUSH            ; Flush 15-bit hardware CRC-15
+  0017 | 4072 | 010 00 000 01110010 | OUT COPROC MSB FLUSH         |     OUT COPROC MSB FLUSH            ; Flush 15-bit hardware CRC-15
+  0018 | 4072 | 010 00 000 01110010 | OUT COPROC MSB FLUSH         |     OUT COPROC MSB FLUSH            ; Flush 15-bit hardware CRC-15
+  0019 | 4072 | 010 00 000 01110010 | OUT COPROC MSB FLUSH         |     OUT COPROC MSB FLUSH            ; Flush 15-bit hardware CRC-15
+  0020 | 4072 | 010 00 000 01110010 | OUT COPROC MSB FLUSH         |     OUT COPROC MSB FLUSH            ; Flush 15-bit hardware CRC-15
+  0021 | 4072 | 010 00 000 01110010 | OUT COPROC MSB FLUSH         |     OUT COPROC MSB FLUSH            ; Flush 15-bit hardware CRC-15
+  0022 | 4072 | 010 00 000 01110010 | OUT COPROC MSB FLUSH         |     OUT COPROC MSB FLUSH            ; Flush 15-bit hardware CRC-15
+  0023 | 4072 | 010 00 000 01110010 | OUT COPROC MSB FLUSH         |     OUT COPROC MSB FLUSH            ; Flush 15-bit hardware CRC-15
+  0024 | 4072 | 010 00 000 01110010 | OUT COPROC MSB FLUSH         |     OUT COPROC MSB FLUSH            ; Flush 15-bit hardware CRC-15
+  0025 | E0F8 | 111 00 000 11111000 | HALT                         |     HALT
